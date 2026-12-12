@@ -6,6 +6,7 @@ GET  /projects                               Portfolio page (project cards)
 GET  /projects/wordlenet                     Pick-a-word game page
 GET  /projects/wordlenet/api/validate/{w}    Is `w` a valid 5-letter word?
 GET  /projects/wordlenet/api/random          Random official Wordle answer
+GET  /projects/wordlenet/api/words           Every word the model can output, concatenated
 POST /projects/wordlenet/api/solve           Model plays against the picked word (logged as a run)
 POST /projects/wordlenet/api/runs/{id}/play-again  Visitor pressed "Play again" (logged)
 POST /projects/wordlenet/api/runs/{id}/replay  Visitor re-watched a run (logged)
@@ -38,6 +39,7 @@ from wordlenet.data.vocab import WordleVocab, load_vocab
 from wordlenet.models.wordlenet import load_checkpoint
 from wordlenet.training.evaluate import play_episode
 from wordlenet.web.analytics import AnalyticsStore
+from wordlenet.web.trace import trace_layers
 
 ROOT = Path(__file__).resolve().parents[3]
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -142,6 +144,11 @@ def create_web_app(
         "VOCAB": f"{v.vocab_size:,}",
         "NUM_TEST": str(len(splits.test_words)),
         "NUM_ANSWERS": f"{v.num_answers:,}",
+        "VOCAB_N": str(v.vocab_size),
+        "D_STREAM": str(getattr(model, "d_stream", 192)),
+        "D_MODEL": str(getattr(model, "d_model", 256)),
+        "N_HISTORY": str(len(model.transformer.layers)) if hasattr(model, "transformer") else "3",
+        "N_CLUES": str(len(model.con_blocks) + 1) if hasattr(model, "con_blocks") else "4",
     }
 
     # ---------------- pages ----------------
@@ -171,6 +178,13 @@ def create_web_app(
         w = word.strip().lower()
         return {"word": w, "valid": len(w) == 5 and w in v, "is_answer": w in v.answer_to_ans_id}
 
+    all_words = "".join(v.decode_word(i) for i in range(v.vocab_size))
+
+    @app.get(f"{GAME}/api/words", response_class=PlainTextResponse)
+    def words() -> PlainTextResponse:
+        """Every word the model can say, in output order, five letters each with no separator."""
+        return PlainTextResponse(all_words, headers={"Cache-Control": "public, max-age=86400"})
+
     @app.get(f"{GAME}/api/random")
     def random_word() -> Dict[str, str]:
         return {"word": random.choice(v.answers)}
@@ -186,6 +200,11 @@ def create_web_app(
 
         with infer_lock:
             trace = play_episode(model, v, secret, device="cpu", top_k=5, allow_repeats=True)
+            # What each layer computed before every guess, for the "watch it think" view.
+            layers = [
+                trace_layers(model, [(p.guess, p.pattern) for p in trace.steps[:i]])
+                for i in range(len(trace.steps))
+            ]
 
         guesses = [s.guess for s in trace.steps]
         tiles = [list(s.tiles) for s in trace.steps]
@@ -213,8 +232,9 @@ def create_web_app(
                     "top": [{"word": w, "prob": round(p, 4)} for w, p in s.top_predictions[:5]],
                     "entropy_bits": round(s.policy_entropy_bits, 3),
                     "consistent": s.is_consistent_guess,
+                    "net": net,
                 }
-                for s in trace.steps
+                for s, net in zip(trace.steps, layers)
             ],
         }
 

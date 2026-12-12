@@ -3,275 +3,711 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WordleNet · pick a word, watch a neural net solve it · Luka Marković</title>
-<meta name="description" content="Pick any 5-letter word and watch WordleNet, a neural network, try to guess it in six tries.">
+<title>WordleNet: pick a word, watch a neural network solve it · Luka Marković</title>
+<meta name="description" content="Pick any five-letter word and watch every layer of WordleNet, a neural network, light up as it works out your word in six guesses.">
 <link rel="canonical" href="https://luka98122.com/projects/wordlenet">
-<meta property="og:title" content="WordleNet · pick a word, watch a neural net solve it">
-<meta property="og:description" content="A {{NUM_PARAMS}}-parameter neural network that plays Wordle straight from the board. Pick a word and watch it play.">
+<meta property="og:title" content="WordleNet: pick a word, watch a neural network solve it">
+<meta property="og:description" content="A {{NUM_PARAMS}}-parameter neural network that plays Wordle straight from the board. Pick a word and watch its layers light up.">
 <meta property="og:image" content="https://luka98122.com/projects/wordlenet/assets/demo_solve.gif">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&display=swap">
 <style>
-  *,*::before,*::after { box-sizing: border-box }
-  :root { --bg:#0b0b0c; --card:#141416; --card2:#19191c; --stroke:#242428; --fg:#f4f4f1; --muted:#8d8d93; --lime:#c8f43c;
-          --g:#538d4e; --y:#b59f3b; --x:#3a3a3c; --bad:#ff7a45; }
+  *,*::before,*::after { box-sizing:border-box }
+  :root { --ink:#10121a; --raised:#151824; --line:#272b3c; --line2:#3a4058; --text:#eceae4; --muted:#9296ab;
+          --hit:#4fa765; --near:#c9a93b; --miss:#3a3f54; --amber:#ff9f43; --blue:#62a8ff; --bad:#ff8674;
+          --tile:clamp(44px,12.5vw,56px) }
   html { -webkit-text-size-adjust:100% }
-  body { margin:0; background:var(--bg); color:var(--fg); min-height:100vh; font:400 16px/1.5 'Space Grotesk',system-ui,sans-serif;
-         background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px); background-size:22px 22px; }
-  a { color:inherit; text-decoration:none }
-  .wrap { max-width:1040px; margin:0 auto; padding:18px 16px 40px }
-  .crumbs { display:flex; gap:8px; align-items:center; color:var(--muted); font-size:14px; margin-bottom:18px }
-  .crumbs a:hover { color:var(--fg) } .crumbs b { color:var(--fg); font-weight:500 }
-  h1 { font-size:clamp(28px,5vw,44px); letter-spacing:-.04em; line-height:1.02; margin:0 0 10px; font-weight:700 }
-  h1 em { font-style:normal; color:var(--lime) }
-  .lede { color:var(--muted); margin:0 0 22px; max-width:640px }
-  .grid { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:12px; align-items:start }
-  @media (max-width:860px) { .grid { grid-template-columns:minmax(0,1fr) } }
-  .card { background:var(--card); border:1px solid var(--stroke); border-radius:20px; padding:18px }
-  .k { font-size:12px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); font-weight:500 }
-
-  /* picker */
-  .pick { display:flex; gap:8px; flex-wrap:wrap }
-  .word { flex:1 1 200px; min-width:0; background:#0f0f11; border:1.5px solid var(--stroke); border-radius:14px; color:var(--fg);
-          font:700 26px/1 'JetBrains Mono',ui-monospace,monospace; letter-spacing:.42em; text-transform:uppercase; padding:14px 16px; outline:none }
-  .word:focus { border-color:#4a4a52 } .word.ok { border-color:var(--lime) } .word.bad { border-color:var(--bad) }
-  .btn { border:1px solid var(--stroke); background:var(--card2); color:var(--fg); border-radius:14px; padding:0 18px; min-height:56px;
-         font:600 15px 'Space Grotesk',sans-serif; cursor:pointer; transition:transform .15s, background .15s, border-color .15s }
-  .btn:hover:not(:disabled) { background:#202024; border-color:#3a3a40; transform:translateY(-1px) }
-  .btn:disabled { opacity:.45; cursor:not-allowed }
-  @media (max-width:480px) { .pick .btn { flex:1 1 auto } .word { flex-basis:100%; font-size:24px } }
-  .btn.primary { background:var(--lime); color:#0b0b0c; border-color:var(--lime) }
-  .btn.primary:hover:not(:disabled) { background:#d6ff55 }
-  .hint { min-height:22px; margin:8px 2px 0; font-size:14px; color:var(--muted) }
-  .hint .ok { color:var(--lime) } .hint .bad { color:var(--bad) }
-  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px }
-  .chip { border:1px solid var(--stroke); background:transparent; color:var(--muted); border-radius:999px; padding:4px 11px;
-          font:500 13px 'JetBrains Mono',monospace; cursor:pointer; letter-spacing:.06em }
-  .chip:hover { color:var(--fg); border-color:#3a3a40 }
-
-  /* board */
-  .stage { display:flex; flex-direction:column; align-items:center; gap:14px; margin-top:18px }
-  .target { font-size:14px; color:var(--muted); min-height:21px }
-  .target b { color:var(--fg); font-family:'JetBrains Mono',monospace; letter-spacing:.2em }
-  .board { display:grid; grid-template-rows:repeat(6,1fr); gap:7px }
-  .row { display:grid; grid-template-columns:repeat(5,1fr); gap:7px }
-  .tile { width:clamp(46px,11vw,60px); aspect-ratio:1; border:2px solid #2a2a2f; border-radius:10px; display:grid; place-items:center;
-          font:700 clamp(22px,5vw,28px) 'JetBrains Mono',monospace; text-transform:uppercase; background:#0f0f11; user-select:none }
-  .tile.t0 { background:var(--x); border-color:var(--x) } .tile.t1 { background:var(--y); border-color:var(--y) } .tile.t2 { background:var(--g); border-color:var(--g) }
-  .tile.flip { animation:flip .5s ease both }
-  .tile.win { animation:flip .5s ease both, hop .45s ease both }
-  .row.active .tile { border-color:#3a3a40 }
-  @keyframes flip { 0% { transform:rotateX(0) } 50% { transform:rotateX(90deg) } 100% { transform:rotateX(0) } }
-  @keyframes hop { 0%,100% { translate:0 0 } 50% { translate:0 -10px } }
-  .banner { min-height:28px; font-weight:600; text-align:center }
-  .banner.win { color:var(--lime) } .banner.lose { color:var(--bad) }
-  .after { display:flex; gap:8px; justify-content:center; flex-wrap:wrap }
-  .after .btn { min-height:48px }
+  body { margin:0; background:var(--ink); color:var(--text); font:400 16px/1.55 'Bricolage Grotesque',system-ui,sans-serif }
+  a { color:inherit }
+  button { font:inherit; color:inherit }
+  :focus-visible { outline:2px solid var(--text); outline-offset:2px }
   .hidden { display:none !important }
 
-  /* thinking panel */
-  .think h3 { margin:6px 0 2px; font-size:20px; letter-spacing:-.02em }
-  .think .sub { color:var(--muted); font-size:14px; margin:0 0 14px }
-  .cand { display:grid; grid-template-columns:76px 1fr 52px; gap:10px; align-items:center; padding:7px 0; border-top:1px solid #1e1e22 }
-  .cand:first-of-type { border-top:0 }
-  .cand .w { font:700 15px 'JetBrains Mono',monospace; letter-spacing:.14em }
-  .cand.pick .w { color:var(--lime) }
-  .bar { height:8px; background:#0f0f11; border-radius:99px; overflow:hidden }
-  .bar i { display:block; height:100%; width:0; background:#4a4a52; border-radius:99px; transition:width .45s cubic-bezier(.2,.7,.2,1) }
-  .cand.pick .bar i { background:var(--lime) }
-  .cand .p { text-align:right; color:var(--muted); font:500 13px 'JetBrains Mono',monospace }
-  .note { margin-top:14px; padding:10px 12px; border-radius:12px; background:#0f0f11; color:var(--muted); font-size:13.5px; min-height:44px }
-  .note b { color:var(--fg); font-weight:600 }
-  .facts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px }
-  .fact { background:#0f0f11; border-radius:12px; padding:10px 12px } .fact b { display:block; font-size:20px; color:var(--lime); letter-spacing:-.02em }
-  .fact span { color:var(--muted); font-size:12.5px; line-height:1.3; display:block }
+  .page { max-width:1240px; margin:0 auto; padding:20px clamp(16px,3vw,36px) 56px }
+  .top { display:flex; justify-content:space-between; align-items:baseline; gap:8px 16px; flex-wrap:wrap; font-size:14.5px; color:var(--muted) }
+  .crumbs { display:flex; gap:8px }
+  .crumbs a { text-decoration:none }
+  .crumbs a:hover, .links a:hover { color:var(--text) }
+  .crumbs [aria-current] { color:var(--text) }
+  .links { display:flex; gap:18px }
+  .links a { text-underline-offset:3px }
 
-  .how { margin-top:12px } .how p { color:var(--muted); margin:8px 0 0; font-size:15px } .how p b { color:var(--fg); font-weight:500 }
-  footer { margin-top:22px; color:var(--muted); font-size:12.5px; text-align:center }
-  @media (prefers-reduced-motion: reduce) { .tile.flip, .tile.win { animation:none } }
+  .intro { margin:clamp(22px,3.4vw,40px) 0 clamp(22px,3vw,34px) }
+  h1 { font-size:clamp(30px,3.9vw,50px); line-height:1.02; letter-spacing:-.035em; font-weight:700; margin:0 0 12px; text-wrap:balance }
+  .intro p { margin:0; color:var(--muted); font-size:clamp(16px,1.4vw,17.5px); max-width:78ch }
+
+  .stage { display:grid; grid-template-columns:minmax(0,330px) minmax(0,1fr); gap:clamp(24px,4vw,56px); align-items:start }
+  @media (max-width:940px) { .stage { grid-template-columns:minmax(0,1fr) } }
+
+  /* the game */
+  .play label { display:block; font-weight:600; margin-bottom:10px }
+  .slots { position:relative; display:flex; gap:6px; width:max-content; max-width:100% }
+  .slot { width:var(--tile); aspect-ratio:1; border:1.5px dashed var(--line2); border-radius:6px; display:grid; place-items:center;
+          font-weight:700; font-size:calc(var(--tile)*.5); line-height:1; text-transform:uppercase }
+  .slot.on { border-style:solid; border-color:#5b6282 }
+  .slots:focus-within .slot.cur { border-style:solid; border-color:var(--text); box-shadow:0 0 0 3px rgba(236,234,228,.16) }
+  .slots.ok .slot { border-style:solid; border-color:var(--hit) }
+  .slots.bad .slot { border-style:solid; border-color:var(--bad) }
+  .slots.locked .slot { border-style:solid; border-color:var(--line2); box-shadow:none }
+  .ghost { position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; border:0; padding:0; cursor:text }
+  .ghost:disabled { cursor:default }
+  .hint { min-height:24px; margin:8px 0 12px; font-size:14.5px; color:var(--muted) }
+  .hint.ok { color:#7ecb92 }
+  .hint.bad { color:var(--bad) }
+  .acts { display:flex; gap:8px; flex-wrap:wrap }
+  .btn { border:1.5px solid var(--line2); background:transparent; border-radius:10px; padding:0 18px; min-height:46px; font-weight:600; font-size:15.5px; cursor:pointer }
+  .btn:hover:not(:disabled) { border-color:var(--text) }
+  .btn:disabled { opacity:.4; cursor:not-allowed }
+  .btn.go { background:var(--hit); border-color:var(--hit); color:#0c1410 }
+  .btn.go:hover:not(:disabled) { background:#62bb78; border-color:#62bb78 }
+  .btn.small { min-height:38px; padding:0 14px; font-size:14.5px }
+  .tries { margin-top:14px; font-size:14.5px; color:var(--muted); display:flex; flex-wrap:wrap; gap:2px 12px; align-items:baseline }
+  .tries button { border:0; background:none; padding:3px 0; color:var(--text); font-weight:600; letter-spacing:.05em; cursor:pointer;
+                  text-decoration:underline; text-decoration-color:var(--line2); text-underline-offset:4px }
+  .tries button:hover { text-decoration-color:var(--text) }
+
+  .board { display:grid; gap:6px; margin-top:26px; width:max-content; max-width:100% }
+  .row { display:grid; grid-template-columns:repeat(5,var(--tile)); gap:6px; border-radius:8px }
+  .tile { position:relative; width:var(--tile); aspect-ratio:1; border:1.5px solid var(--line); border-radius:6px; display:grid; place-items:center;
+          font-weight:700; font-size:calc(var(--tile)*.5); line-height:1; text-transform:uppercase; user-select:none;
+          transition:background-color 0s linear, border-color 0s linear }
+  .tile::after { content:''; position:absolute; inset:-4.5px; border:2px solid var(--amber); border-radius:9px; opacity:var(--att,0);
+                 transition:opacity .35s; pointer-events:none }
+  .tile.t0 { background:var(--miss); border-color:var(--miss) }
+  .tile.t1 { background:var(--near); border-color:var(--near); color:#16130a }
+  .tile.t2 { background:var(--hit); border-color:var(--hit); color:#0c1410 }
+  .tile.flip, .tile.win { animation:flip .5s ease both; animation-delay:var(--d,0ms); transition-delay:calc(var(--d,0ms) + .25s) }
+  .tile.win { animation:flip .5s ease both, hop .45s ease both; animation-delay:var(--d,0ms), calc(var(--d,0ms) + .5s) }
+  .row.thinking .tile { animation:wait .9s ease-in-out infinite alternate }
+  .row.thinking .tile:nth-child(2) { animation-delay:.12s } .row.thinking .tile:nth-child(3) { animation-delay:.24s }
+  .row.thinking .tile:nth-child(4) { animation-delay:.36s } .row.thinking .tile:nth-child(5) { animation-delay:.48s }
+  .row.pickable { cursor:pointer }
+  .row.pickable:hover .tile { filter:brightness(1.14) }
+  .row.sel { outline:2px solid var(--text); outline-offset:4px }
+  @keyframes flip { 0% { transform:rotateX(0) } 50% { transform:rotateX(90deg) } 100% { transform:rotateX(0) } }
+  @keyframes hop { 0%,100% { translate:0 0 } 50% { translate:0 -9px } }
+  @keyframes wait { from { border-color:var(--line) } to { border-color:#7a82a6 } }
+  .result { margin:16px 0 12px; font-weight:600; font-size:17px }
+  .result:empty { display:none }
+  .result.won { color:#7ecb92 }
+  .result.lost { color:var(--bad) }
+
+  /* the network */
+  .net { background:var(--raised); border:1px solid var(--line); border-radius:14px; padding:clamp(14px,2.2vw,26px); min-width:0 }
+  .nethead { display:flex; gap:10px 24px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; margin-bottom:16px }
+  .caption { margin:0; flex:1 1 300px; min-height:2.8em; font-size:clamp(16px,1.5vw,18.5px); line-height:1.4; max-width:56ch }
+  .caption b { font-weight:700; margin-right:.55em; font-variant-numeric:tabular-nums }
+  .caption span { color:#cfcdc8 }
+  .scope { position:relative }
+  canvas { display:block; width:100% }
+  .tip { position:absolute; pointer-events:none; background:#0b0c12; border:1px solid var(--line2); border-radius:8px; padding:4px 9px;
+         font-size:13.5px; white-space:nowrap; transform:translate(-50%,-135%); z-index:2; font-variant-numeric:tabular-nums }
+  .tip b { letter-spacing:.06em; margin-right:.35em }
+  .favs { margin-top:26px; padding-top:18px; border-top:1px solid var(--line); max-width:330px }
+  .favs h2 { font-size:15px; font-weight:600; margin:0 0 8px }
+  .favs ol { list-style:none; margin:0; padding:0; min-height:150px }
+  .favs li { display:grid; grid-template-columns:4.6em minmax(0,1fr) 5.4em; gap:10px; align-items:center; padding:4px 0; font-variant-numeric:tabular-nums }
+  .favs .w { font-weight:700; letter-spacing:.08em }
+  .favs .bar { height:6px; border-radius:3px; background:#0c0e15; overflow:hidden }
+  .favs .bar i { display:block; height:100%; width:var(--w); background:#5b6282; border-radius:3px; animation:grow .6s cubic-bezier(.2,.7,.2,1) }
+  .favs li.pick .w { color:#7ecb92 }
+  .favs li.pick .bar i { background:var(--hit) }
+  .favs .p { text-align:right; color:var(--muted); font-size:14px }
+  .favs li.empty { display:block; color:var(--muted); font-size:14.5px; max-width:34ch }
+  @keyframes grow { from { width:0 } }
+  .pace { display:flex; gap:8px; align-items:center }
+  .mini { display:none; grid-template-columns:repeat(5,17px); gap:2px }
+  .mini i { width:17px; height:17px; border-radius:3px; border:1px solid var(--line); font:700 10px/15px 'Bricolage Grotesque',sans-serif;
+            text-align:center; text-transform:uppercase; font-style:normal }
+  .mini .t0 { background:var(--miss); border-color:var(--miss) }
+  .mini .t1 { background:var(--near); border-color:var(--near); color:#16130a }
+  .mini .t2 { background:var(--hit); border-color:var(--hit); color:#0c1410 }
+  @media (max-width:940px) {        /* one column: the board scrolls away, so a small copy rides along */
+    .nethead { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start }
+    .mini { display:grid }
+    .pace { grid-column:1 / -1 }
+  }
+  .seg { display:inline-flex; border:1.5px solid var(--line2); border-radius:10px; padding:2px }
+  .seg button { border:0; background:none; border-radius:7px; padding:5px 12px; font-size:14.5px; font-weight:500; color:var(--muted); cursor:pointer }
+  .seg button[aria-checked="true"] { background:#2a2f44; color:var(--text) }
+  .key { margin:14px 0 0; font-size:13.5px; color:var(--muted); max-width:70ch }
+
+  .how { margin-top:clamp(40px,6vw,72px); display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:28px clamp(24px,3vw,44px) }
+  .how h2 { font-size:19px; letter-spacing:-.01em; margin:0 0 6px; font-weight:650 }
+  .how p { margin:0; color:var(--muted); font-size:15.5px }
+  footer { margin-top:48px; padding-top:18px; border-top:1px solid var(--line); color:var(--muted); font-size:13.5px; display:flex; gap:8px 24px; flex-wrap:wrap; justify-content:space-between }
+  footer p { margin:0; max-width:70ch }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tile.flip, .tile.win { animation:none; transition-delay:0s }
+    .row.thinking .tile, .favs .bar i { animation:none }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <nav class="crumbs"><a href="/">luka98122</a><span>/</span><a href="/projects">projects</a><span>/</span><b>wordlenet</b></nav>
+<div class="page">
+  <header class="top">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">luka98122</a><span>/</span><a href="/projects">projects</a><span>/</span><span aria-current="page">wordlenet</span></nav>
+    <div class="links">
+      <a href="https://github.com/Luka98122/WordleNet" rel="noopener">Source on GitHub</a>
+      <a href="https://github.com/Luka98122/WordleNet/blob/main/paper/wordlenet_paper.pdf" rel="noopener">Paper (PDF)</a>
+    </div>
+  </header>
 
-  <h1>Pick a word. <em>Watch a neural net find it.</em></h1>
-  <p class="lede">WordleNet looks only at the board, the same colored tiles you'd see, and outputs its next guess from {{VOCAB}} valid five-letter words. No search, no word-list filtering: one forward pass per move.</p>
+  <div class="intro">
+    <h1>Pick a word. Watch a neural network work it out.</h1>
+    <p>WordleNet plays Wordle from the board alone: letters and coloured tiles, with no word list to filter and no search. Every dot below is one real unit of the network, lighting up as your word passes through it.</p>
+  </div>
 
-  <div class="grid">
-    <section class="card">
-      <div id="picker">
-        <div class="k" style="margin-bottom:8px">Your secret word</div>
-        <form class="pick" id="pick-form" autocomplete="off">
-          <input id="word" class="word" size="5" maxlength="5" placeholder="crane" spellcheck="false" autocapitalize="characters" inputmode="text" aria-label="Secret 5-letter word">
-          <button class="btn primary" id="go" type="submit" disabled>Watch it play</button>
-          <button class="btn" id="rand" type="button" title="Random Wordle answer">Random</button>
-        </form>
-        <div class="hint" id="hint">Any valid 5-letter English word works.</div>
-        <div class="chips" id="chips"></div>
-      </div>
-
-      <div class="stage">
-        <div class="target" id="target"></div>
-        <div class="board" id="board"></div>
-        <div class="banner" id="banner"></div>
-        <div class="after hidden" id="after">
-          <button class="btn primary" id="again">Play again</button>
-          <button class="btn" id="rewatch">Watch again</button>
+  <main class="stage">
+    <section class="play" aria-label="The game">
+      <form id="pick-form" autocomplete="off">
+        <label for="word">Your secret word</label>
+        <div class="slots" id="slots">
+          <span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+          <input id="word" class="ghost" maxlength="5" spellcheck="false" autocapitalize="characters" autocomplete="off" inputmode="text" aria-describedby="hint">
         </div>
+        <p class="hint" id="hint">Any real five-letter word works.</p>
+        <div class="acts" id="acts-pick">
+          <button class="btn go" id="go" type="submit" disabled>Watch it play</button>
+          <button class="btn" id="rand" type="button">Random word</button>
+        </div>
+        <div class="tries" id="chips"><span>Or try</span></div>
+      </form>
+
+      <div class="board" id="board" aria-label="The network's guesses"></div>
+      <p class="result" id="result" role="status"></p>
+      <div class="acts hidden" id="acts-done">
+        <button class="btn go" id="again" type="button">Pick another word</button>
+        <button class="btn" id="rewatch" type="button">Watch again</button>
+      </div>
+      <div class="favs">
+        <h2>Its five favourites this turn</h2>
+        <ol id="cands"><li class="empty">They appear once it has scored the words.</li></ol>
       </div>
     </section>
 
-    <aside class="card think">
-      <div class="k">What it was considering</div>
-      <h3 id="think-title">Waiting for a word</h3>
-      <p class="sub" id="think-sub">Top 5 guesses by probability, out of {{VOCAB}}.</p>
-      <div id="cands"></div>
-      <div class="note" id="note">Pick a word on the left to start.</div>
-      <div class="facts">
-        <div class="fact"><b>{{TEST_WIN}}</b><span>solved, on {{NUM_TEST}} answers held out from training</span></div>
-        <div class="fact"><b>{{ALL_AVG}}</b><span>average guesses across all {{NUM_ANSWERS}} Wordle answers</span></div>
+    <section class="net" aria-label="Inside the network">
+      <div class="nethead">
+        <p class="caption" aria-live="polite"><b id="cap-turn">Waiting</b><span id="cap-text">Pick a word and the network lights up here.</span></p>
+        <div class="mini" id="mini" aria-hidden="true"></div>
+        <div class="pace">
+          <div class="seg" id="pace" role="radiogroup" aria-label="Pace">
+            <button type="button" role="radio" data-pace="slow">Slow</button>
+            <button type="button" role="radio" data-pace="normal">Normal</button>
+            <button type="button" role="radio" data-pace="fast">Fast</button>
+          </div>
+          <button class="btn small" id="pause" type="button" disabled>Pause</button>
+        </div>
       </div>
-    </aside>
-  </div>
+      <div class="scope" id="scope">
+        <canvas id="cv" role="img" aria-label="Diagram of the network's layers. Dots light up layer by layer; the caption above says what is happening."></canvas>
+        <div class="tip hidden" id="tip"></div>
+      </div>
+      <p class="key">Each dot is one unit, and brighter means it responded more strongly. The field at the bottom is every word it knows, in alphabetical order; point at it to read a word.</p>
+    </section>
+  </main>
 
-  <section class="card how">
-    <div class="k">How it works</div>
-    <p><b>Input:</b> every past guess and its tile colors. A small transformer reads the tiles turn by turn, and a second branch reads a summary of the clues (greens, yellows, letters ruled out, letter counts).</p>
-    <p><b>Output:</b> a probability for every valid word, scored from its spelling. That's what lets it handle words it never saw during training, and it can only ever answer with a real word.</p>
-    <p><b>Training:</b> it learned by imitating an information-theory solver on 1,616 Wordle answers, then was tested on {{NUM_TEST}} answers it had never seen. Sometimes it spends a guess on a word that ignores the clues; that's deliberate, to rule out more letters at once.</p>
+  <section class="how" aria-label="How it works">
+    <div><h2>What goes in</h2><p>Every past guess and its tile colours. One half of the network, a small transformer, reads the tiles in order. The other half reads a tally of the clues: greens, yellows, ruled-out letters and letter counts.</p></div>
+    <div><h2>What comes out</h2><p>A score for each of the {{VOCAB}} valid words, worked out from its spelling. That lets it guess words it never saw in training, and it can only ever answer with a real word.</p></div>
+    <div><h2>How it learned</h2><p>By imitating an information-theory solver on 1,616 Wordle answers. On {{NUM_TEST}} answers it had never seen, it solves {{TEST_WIN}}. Across all {{NUM_ANSWERS}} it averages {{ALL_AVG}} guesses.</p></div>
+    <div><h2>What you are watching</h2><p>The real pass takes a few hundredths of a second; this replays it slowly. Brightness is scaled to the strongest unit in each layer. The tile reader works on every tile at once, and the dots show the one position where it gathers its summary.</p></div>
   </section>
 
-  <footer>Each game is logged (the word you pick, the model's guesses, the time and your IP address) so I can see how the demo gets used. · <a href="/projects">← all projects</a></footer>
+  <footer>
+    <p><a href="/projects">All projects</a></p>
+  </footer>
 </div>
 
 <script>
 const API = "/projects/wordlenet/api";
-const STEP_MS = 1150;
+const V = {{VOCAB_N}}, D = {{D_STREAM}}, DM = {{D_MODEL}}, NH = {{N_HISTORY}}, NC = {{N_CLUES}};
 const $ = (id) => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SPEEDS = { slow: 0.6, normal: 1, fast: 2.2 };
 const sid = (() => {
   let s = localStorage.getItem("wn_sid");
   if (!s) { s = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g, ""); localStorage.setItem("wn_sid", s); }
   return s;
 })();
 
-let trace = null, shown = 0, timer = null, lastRunId = null, fromPlayAgain = false, validWord = null;
+// One turn, in milliseconds at normal pace. The network is the show, so the guess comes last.
+const LANES_AT = 700, HIST_MS = 460, LANES_MS = NH * HIST_MS;
+const GATE_AT = LANES_AT + LANES_MS + 120, GATE_MS = 520;
+const MIX_AT = GATE_AT + GATE_MS + 120, MIX_MS = 420;
+const WALL_AT = MIX_AT + 2 * MIX_MS + 150, WALL_MS = 1050;
+const PICK_AT = WALL_AT + WALL_MS + 100;
+const TYPE_AT = PICK_AT + 600, FLIP_AT = TYPE_AT + 500, TURN_MS = FLIP_AT + 1800;
 
-// board
+let trace = null, nets = [], lastRunId = null, fromPlayAgain = false, validWord = null;
+let mode = "idle";                       // idle | loading | running | done
+let T = 0, cues = [], cueIdx = 0, paused = false, raf = 0, lastNow = 0;
+let pace = localStorage.getItem("wn_pace") in SPEEDS ? localStorage.getItem("wn_pace") : "normal";
+let WORDS = "", hl = -1;
+
+// ------------------------------------------------------------------ words
+
+const wordAt = (i) => WORDS.slice(i * 5, i * 5 + 5);
+function lowerBound(w) { let lo = 0, hi = V; while (lo < hi) { const m = (lo + hi) >> 1; if (wordAt(m) < w) lo = m + 1; else hi = m; } return lo; }
+function indexOfWord(w) { if (!WORDS) return -1; const i = lowerBound(w); return i < V && wordAt(i) === w ? i : -1; }
+function fmtPct(p) { return p >= 0.995 ? "over 99%" : p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.001 ? `${(p * 100).toFixed(1)}%` : "under 0.1%"; }
+
+// ------------------------------------------------------------------ board and picker
+
+const rows = [], tiles = [];
 for (let r = 0; r < 6; r++) {
-  const row = document.createElement("div"); row.className = "row"; row.id = `r${r}`;
-  for (let c = 0; c < 5; c++) { const t = document.createElement("div"); t.className = "tile"; t.id = `t${r}${c}`; row.appendChild(t); }
-  $("board").appendChild(row);
+  const row = document.createElement("div"); row.className = "row"; tiles.push([]);
+  for (let c = 0; c < 5; c++) { const t = document.createElement("div"); t.className = "tile"; row.appendChild(t); tiles[r].push(t); }
+  const open = () => { if (mode === "done" && trace && r < trace.steps.length) showTurn(r); };
+  row.addEventListener("click", open);
+  row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  $("board").appendChild(row); rows.push(row);
 }
-for (const w of ["crane", "mummy", "jazzy", "wight", "vivid", "fjord", "pizza"]) {
-  const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = w.toUpperCase();
-  b.onclick = () => { $("word").value = w.toUpperCase(); check(w).then((ok) => ok && start()); };
+for (const w of ["crane", "mummy", "jazzy", "vivid", "fjord", "pizza"]) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = w.toUpperCase();
+  b.onclick = () => { if (mode !== "idle") return; inp.value = w.toUpperCase(); check(w).then((ok) => ok && start()); };
   $("chips").appendChild(b);
 }
 
-function clearBoard() {
-  for (let r = 0; r < 6; r++) { $(`r${r}`).className = "row"; for (let c = 0; c < 5; c++) { const t = $(`t${r}${c}`); t.className = "tile"; t.textContent = ""; } }
-  $("banner").textContent = ""; $("banner").className = "banner"; $("after").classList.add("hidden");
+const mini = [];
+for (let i = 0; i < 30; i++) { const el = document.createElement("i"); $("mini").appendChild(el); mini.push(el); }
+const oneColumn = () => matchMedia("(max-width: 940px)").matches;
+const follow = (el, block) => { if (oneColumn()) el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block }); };
+
+const inp = $("word"), slotEls = [...$("slots").querySelectorAll(".slot")];
+function paintSlots() {
+  const v = inp.value;
+  slotEls.forEach((s, i) => { s.textContent = v[i] || ""; s.classList.toggle("on", i < v.length); s.classList.toggle("cur", i === Math.min(v.length, 4)); });
 }
+function hint(text, cls) { const h = $("hint"); h.textContent = text; h.className = "hint" + (cls ? " " + cls : ""); }
 
 let checkSeq = 0;
 async function check(raw) {
-  const w = (raw || "").trim().toLowerCase(), me = ++checkSeq;
-  const inp = $("word"); inp.classList.remove("ok", "bad"); validWord = null; $("go").disabled = true;
-  if (!/^[a-z]{0,5}$/.test(w)) { inp.classList.add("bad"); $("hint").innerHTML = '<span class="bad">Letters only.</span>'; return false; }
-  if (w.length < 5) { $("hint").textContent = w.length ? `${5 - w.length} more letter${w.length === 4 ? "" : "s"}…` : "Any valid 5-letter English word works."; return false; }
+  const w = (raw || "").trim().toLowerCase(), me = ++checkSeq, box = $("slots");
+  paintSlots(); box.classList.remove("ok", "bad"); validWord = null; $("go").disabled = true;
+  if (w.length < 5) { hint(w.length ? `${5 - w.length} more letter${w.length === 4 ? "" : "s"}` : "Any real five-letter word works."); return false; }
   const res = await fetch(`${API}/validate/${w}`).then((r) => r.json()).catch(() => null);
   if (me !== checkSeq) return false;
-  if (res && res.valid) {
-    inp.classList.add("ok"); validWord = w; $("go").disabled = false;
-    $("hint").innerHTML = `<span class="ok">✓ ${w.toUpperCase()} is a valid word</span>`; return true;
-  }
-  inp.classList.add("bad"); $("hint").innerHTML = `<span class="bad">${w.toUpperCase()} isn't in the word list.</span>`; return false;
+  if (res && res.valid) { box.classList.add("ok"); validWord = w; $("go").disabled = mode !== "idle"; hint(`${w.toUpperCase()} is in its word list.`, "ok"); return true; }
+  box.classList.add("bad");
+  hint(res ? `${w.toUpperCase()} isn't a word it knows. Try another.` : "Couldn't reach the server to check that word.", "bad");
+  return false;
 }
-$("word").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/[^a-zA-Z]/g, "").slice(0, 5); check(e.target.value); });
+inp.addEventListener("input", () => { inp.value = inp.value.replace(/[^a-zA-Z]/g, "").slice(0, 5).toUpperCase(); check(inp.value); });
 $("pick-form").addEventListener("submit", (e) => { e.preventDefault(); if (validWord) start(); });
 $("rand").onclick = async () => {
-  const r = await fetch(`${API}/random`).then((x) => x.json());
-  $("word").value = r.word.toUpperCase(); if (await check(r.word)) start();
+  const r = await fetch(`${API}/random`).then((x) => x.json()).catch(() => null);
+  if (!r) { hint("Couldn't reach the server for a random word.", "bad"); return; }
+  inp.value = r.word.toUpperCase(); if (await check(r.word)) start();
 };
 
+function setMode(m) {
+  mode = m;
+  inp.disabled = m !== "idle"; $("slots").classList.toggle("locked", m !== "idle");
+  $("acts-pick").classList.toggle("hidden", m === "running" || m === "done");
+  $("chips").classList.toggle("hidden", m !== "idle");
+  $("hint").classList.toggle("hidden", m === "running" || m === "done");
+  $("acts-done").classList.toggle("hidden", m !== "done");
+  $("go").disabled = m !== "idle" || !validWord; $("rand").disabled = m !== "idle";
+  $("pause").disabled = m !== "running"; paused = false; $("pause").textContent = "Pause";
+  rows.forEach((row, i) => {
+    const on = m === "done" && trace && i < trace.steps.length;
+    row.classList.toggle("pickable", !!on); row.classList.remove("sel", "thinking");
+    if (on) { row.tabIndex = 0; row.setAttribute("role", "button"); row.setAttribute("aria-label", `Show the network at turn ${i + 1}, ${trace.steps[i].guess}`); }
+    else { row.removeAttribute("tabindex"); row.removeAttribute("role"); row.removeAttribute("aria-label"); }
+  });
+}
+
+function clearBoard() {
+  for (const row of tiles) for (const t of row) { t.className = "tile"; t.textContent = ""; t.style.removeProperty("--att"); t.style.removeProperty("--d"); }
+  for (const el of mini) { el.className = ""; el.textContent = ""; }
+  $("result").textContent = ""; $("result").className = "result";
+  $("cands").innerHTML = '<li class="empty">They appear once it has scored the words.</li>';
+}
+function cap(head, text) { $("cap-turn").textContent = head; $("cap-text").textContent = text; }
+function rings(att) {
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 5; c++) {
+    const w = att ? att[r * 5 + c] : 0;
+    tiles[r][c].style.setProperty("--att", w ? Math.min(1, w * 2.4).toFixed(2) : "0");
+  }
+}
+
 async function start() {
-  if (!validWord) return;
-  stop(); clearBoard();
-  $("go").disabled = true; $("rand").disabled = true;
-  $("target").innerHTML = `Your word: <b>${validWord.toUpperCase()}</b>`;
-  $("think-title").textContent = "Thinking…"; $("cands").innerHTML = ""; $("note").textContent = "Reading an empty board.";
+  if (!validWord || mode !== "idle") return;
+  setMode("loading"); clearBoard(); resetNet();
+  cap("Starting", "Running the network on your word.");
   const body = { secret: validWord, session_id: sid, previous_run_id: fromPlayAgain ? lastRunId : null };
   fromPlayAgain = false;
+  let res, data;
   try {
-    const res = await fetch(`${API}/solve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Something went wrong.");
-    trace = data; lastRunId = data.run_id; shown = 0;
-    $("picker").classList.add("hidden");
-    play();
-  } catch (err) {
-    $("banner").className = "banner lose"; $("banner").textContent = err.message;
-  } finally {
-    $("rand").disabled = false; $("go").disabled = !validWord;
+    res = await fetch(`${API}/solve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    data = await res.json();
+  } catch (err) { res = null; }
+  if (!res || !res.ok) {
+    setMode("idle");
+    hint(res && data && typeof data.detail === "string" ? data.detail : "Couldn't reach the server. Check your connection and try again.", "bad");
+    cap("Waiting", "Pick a word and the network lights up here.");
+    return;
   }
+  trace = data; lastRunId = data.run_id; nets = data.steps.map(parseNet);
+  setMode("running"); beginTurn(0); kick();
+  follow(document.querySelector(".net"), "start");
 }
 
-function stop() { if (timer) { clearTimeout(timer); timer = null; } }
-function play() { stop(); timer = setTimeout(next, 450); }
-function next() {
-  if (!trace || shown >= trace.steps.length) return;
-  reveal(shown); shown++;
-  if (shown < trace.steps.length) timer = setTimeout(next, STEP_MS); else timer = setTimeout(finish, 650);
+// ------------------------------------------------------------------ the network's state
+
+const dec = (s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
+function strength(s, n) {            // signed int8 -> how strongly each unit responded, 0..1
+  const out = new Float32Array(n); if (!s) return out;
+  const u = dec(s); for (let i = 0; i < n && i < u.length; i++) out[i] = (u[i] > 127 ? 256 - u[i] : u[i]) / 127;
+  return out;
+}
+function parseNet(step) {
+  const n = step.net || {};
+  const gate = new Float32Array(D); if (n.gate) { const u = dec(n.gate); for (let i = 0; i < D && i < u.length; i++) gate[i] = u[i] / 255; }
+  return {
+    h: Array.from({ length: NH }, (_, l) => strength((n.history || [])[l], D)),
+    c: Array.from({ length: NC }, (_, l) => strength((n.clues || [])[l], D)),
+    m: [0, 1].map((l) => strength((n.mixed || [])[l], DM)),
+    gate, share: n.history_share === undefined ? 0.5 : n.history_share,
+    att: n.attention || [], words: (n.words || []).map(([i, q]) => [i, q / 255]),
+  };
 }
 
-function reveal(i) {
+const blocks = [];
+function mk(kind, n) { const b = { kind, n, old: new Float32Array(n), cur: new Float32Array(n), side: null, at: -1e9, dur: 1, x: 0, y: 0, cols: 1, rows: 1, p: 4 }; blocks.push(b); return b; }
+const H = Array.from({ length: NH }, () => mk("h", D));
+const C = Array.from({ length: NC }, () => mk("c", D));
+const G = mk("g", D);
+const M = [mk("m", DM), mk("m", DM)];
+const wall = { old: [], cur: [], at: -1e9, pickAt: -1e9, word: "", x: 0, y: 0, p: 3, cols: 1, rows: 1 };
+
+function loadTurn(i, animate) {
+  const n = nets[i], set = (b, vals, at, dur) => { b.old.set(b.cur); b.cur.set(vals); b.at = animate ? at : -1e9; b.dur = dur; };
+  H.forEach((b, l) => set(b, n.h[l], LANES_AT + l * HIST_MS, HIST_MS));
+  C.forEach((b, l) => set(b, n.c[l], LANES_AT + l * (LANES_MS / NC), LANES_MS / NC));
+  const lean = new Float32Array(D); for (let j = 0; j < D; j++) lean[j] = 0.3 + 0.7 * Math.abs(n.gate[j] - 0.5) * 2;
+  set(G, lean, GATE_AT, GATE_MS); G.side = n.gate;
+  M.forEach((b, l) => set(b, n.m[l], MIX_AT + l * MIX_MS, MIX_MS));
+  wall.old = wall.cur; wall.cur = n.words; wall.at = animate ? WALL_AT : -1e9; wall.pickAt = animate ? PICK_AT : -1e9;
+  wall.word = trace.steps[i].guess.toUpperCase();
+  T = 0;
+}
+function resetNet() {
+  for (const b of blocks) { b.old.fill(0); b.cur.fill(0); b.at = -1e9; }
+  wall.old = []; wall.cur = []; wall.word = ""; wall.pickAt = -1e9; T = 0; hl = -1; draw();
+}
+
+// ------------------------------------------------------------------ playback
+
+function beginTurn(i) {
+  const s = trace.steps[i], n = nets[i], k = `Turn ${s.turn}`, word = s.guess.toUpperCase(), win = s.tiles.every((t) => t === 2);
+  const pct = Math.round(n.share * 100);
+  const next = () => (i + 1 < trace.steps.length ? beginTurn(i + 1) : finish());
+  let after;
+  if (win) after = `${word} is your word. Solved in ${s.turn}.`;
+  else if (!s.consistent) after = `${word} ignores some of the clues on purpose. It is testing new letters to narrow things down faster.`;
+  else {
+    const g = s.tiles.filter((t) => t === 2).length, y = s.tiles.filter((t) => t === 1).length;
+    after = g + y ? `${g} in the right place, ${y} in the wrong place. That goes into the next pass.` : "No letters match. Even that rules out a lot.";
+  }
+  rows.forEach((row, j) => row.classList.toggle("thinking", j === i));
+  rings(null);
+  $("cands").innerHTML = '<li class="empty">They appear once it has scored the words.</li>';
+
+  if (reduce) {      // no sweeps: show each finished turn, one at a time
+    loadTurn(i, false); rings(n.att[NH - 1]); renderCands(i);
+    for (let c = 0; c < 5; c++) tiles[i][c].textContent = s.guess[c];
+    colour(i); cap(k, `It picks ${word}, at ${fmtPct(s.top[0].prob)}. ${after}`);
+    cues = [{ at: 3200, fn: next }]; cueIdx = 0;
+    return;
+  }
+
+  loadTurn(i, true);
+  cues = [
+    { at: 0, fn: () => cap(k, i === 0 ? "The board is empty, so there is nothing to read yet." : `It looks at the board: ${5 * i} tiles so far.`) },
+    { at: LANES_AT, fn: () => cap(k, i === 0 ? "Both halves fire anyway, falling back on what they learned in training."
+        : "Two halves read it side by side. One reads the tiles in order, the other tallies the clues.") },
+    ...H.map((_, l) => ({ at: LANES_AT + l * HIST_MS + 1, fn: () => rings(n.att[l]) })),
+    { at: GATE_AT, fn: () => { rings(null); cap(k, `It blends the two halves: ${pct}% tile reading, ${100 - pct}% clue tally.`); } },
+    { at: MIX_AT, fn: () => cap(k, "Two more layers turn the blend into a description of the word it wants.") },
+    { at: WALL_AT, fn: () => cap(k, `It scores every one of the ${V.toLocaleString("en")} words it knows.`) },
+    { at: PICK_AT, fn: () => { cap(k, `It picks ${word}, at ${fmtPct(s.top[0].prob)}.`); renderCands(i); } },
+    ...[0, 1, 2, 3, 4].map((c) => ({ at: TYPE_AT + c * 70, fn: () => { tiles[i][c].textContent = s.guess[c]; } })),
+    { at: FLIP_AT, fn: () => { colour(i); cap(k, after); } },
+    { at: TURN_MS, fn: next },
+  ].sort((a, b) => a.at - b.at);
+  cueIdx = 0;
+}
+
+function colour(i) {
   const s = trace.steps[i], win = s.tiles.every((t) => t === 2);
-  for (let r = 0; r < 6; r++) $(`r${r}`).classList.toggle("active", r === i + 1 && !win);
+  rows[i].classList.remove("thinking");
   for (let c = 0; c < 5; c++) {
-    const t = $(`t${i}${c}`); t.textContent = s.guess[c]; t.style.animationDelay = `${c * 90}ms`;
-    t.className = `tile t${s.tiles[c]} ${win ? "win" : "flip"}`;
+    const t = tiles[i][c]; t.style.setProperty("--d", `${c * 90}ms`); t.className = `tile t${s.tiles[c]} ${win ? "win" : "flip"}`;
+    mini[i * 5 + c].textContent = s.guess[c]; mini[i * 5 + c].className = `t${s.tiles[c]}`;
   }
-  $("think-title").textContent = `Turn ${s.turn}: ${s.guess.toUpperCase()}`;
-  const max = Math.max(...s.top.map((x) => x.prob), 0.0001);
-  $("cands").innerHTML = s.top.map((x) => `
-    <div class="cand ${x.word === s.guess ? "pick" : ""}">
-      <div class="w">${x.word.toUpperCase()}</div><div class="bar"><i data-w="${(x.prob / max) * 100}"></i></div>
-      <div class="p">${x.prob >= 0.995 ? "99%+" : (x.prob * 100).toFixed(x.prob < 0.1 ? 1 : 0) + "%"}</div>
-    </div>`).join("");
-  requestAnimationFrame(() => document.querySelectorAll(".bar i").forEach((el) => (el.style.width = el.dataset.w + "%")));
-  let note;
-  if (win) note = `<b>Got it.</b> ${s.top[0].prob > 0.9 ? "It was sure by this point." : "Not fully sure, but right."}`;
-  else if (s.turn === 1) note = "<b>Opening.</b> The board is empty, so it picks a word that tests common letters.";
-  else if (!s.consistent) note = "<b>Probing.</b> This guess ignores some clues on purpose, to test new letters and narrow things down faster.";
-  else if (s.top[0].prob > 0.8) note = "<b>Confident.</b> It's fairly sure, and the guess fits every clue so far.";
-  else note = "<b>Narrowing down.</b> Several words still fit; it picks the most likely one.";
-  $("note").innerHTML = note;
 }
+
+function renderCands(i) {
+  const s = trace.steps[i], n = nets[i], max = Math.max(s.top[0].prob, 1e-4);
+  $("cands").innerHTML = s.top.map((x, r) => {
+    const found = indexOfWord(x.word), idx = found >= 0 ? found : n.words[r] ? n.words[r][0] : -1;
+    return `<li class="${r === 0 ? "pick" : ""}" data-idx="${idx}"><span class="w">${x.word.toUpperCase()}</span>` +
+      `<span class="bar"><i style="--w:${((x.prob / max) * 100).toFixed(1)}%"></i></span><span class="p">${fmtPct(x.prob)}</span></li>`;
+  }).join("");
+}
+$("cands").addEventListener("pointerover", (e) => { const li = e.target.closest("li[data-idx]"); hl = li ? Number(li.dataset.idx) : -1; draw(); });
+$("cands").addEventListener("pointerleave", () => { hl = -1; draw(); });
 
 function finish() {
-  for (let r = 0; r < 6; r++) $(`r${r}`).classList.remove("active");
-  const b = $("banner");
-  if (trace.won) { b.className = "banner win"; b.textContent = `Solved ${trace.secret.toUpperCase()} in ${trace.num_turns}/6`; }
-  else { b.className = "banner lose"; b.textContent = `Couldn't get ${trace.secret.toUpperCase()} in 6. You win this one.`; }
-  $("after").classList.remove("hidden");
+  const r = $("result");
+  if (trace.won) { r.className = "result won"; r.textContent = `Solved ${trace.secret.toUpperCase()} in ${trace.num_turns} of 6.`; }
+  else { r.className = "result lost"; r.textContent = `Out of guesses. ${trace.secret.toUpperCase()} beat it.`; }
+  setMode("done");
+  rows[trace.steps.length - 1].classList.add("sel");
+  cap("Done", "Select any guess on the board to see the network at that turn.");
+  follow($("board"), "center");
 }
+
+function showTurn(i) {
+  const s = trace.steps[i];
+  loadTurn(i, false); rings(nets[i].att[NH - 1]); renderCands(i);
+  rows.forEach((row, j) => row.classList.toggle("sel", j === i));
+  cap(`Turn ${s.turn}`, `The network at the moment it chose ${s.guess.toUpperCase()}.`);
+  draw();
+  follow(document.querySelector(".net"), "start");
+}
+
+function frame(now) {
+  raf = 0;
+  const dt = Math.min(50, now - lastNow); lastNow = now;
+  if (mode === "running" && !paused) {
+    T += dt * SPEEDS[pace];
+    while (mode === "running" && cueIdx < cues.length && cues[cueIdx].at <= T) cues[cueIdx++].fn();
+  }
+  draw();
+  if (mode === "running" && !paused) raf = requestAnimationFrame(frame);
+}
+function kick() { if (!raf) { lastNow = performance.now(); raf = requestAnimationFrame(frame); } }
 
 const post = (path) => fetch(`${API}${path}`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: sid }) }).catch(() => {});
 $("again").onclick = () => {
   if (lastRunId) post(`/runs/${lastRunId}/play-again`);
-  stop(); trace = null; fromPlayAgain = true;
-  clearBoard(); $("target").textContent = ""; $("picker").classList.remove("hidden");
-  $("word").value = ""; check(""); $("word").focus();
-  $("think-title").textContent = "Waiting for a word"; $("cands").innerHTML = ""; $("note").textContent = "Pick another word.";
+  trace = null; nets = []; fromPlayAgain = true;
+  setMode("idle"); clearBoard(); rings(null); resetNet();
+  inp.value = ""; check(""); inp.focus();
+  cap("Waiting", "Pick another word.");
 };
 $("rewatch").onclick = () => {
   if (!trace) return;
   post(`/runs/${trace.run_id}/replay`);
-  clearBoard(); shown = 0; play();
+  clearBoard(); rings(null); resetNet(); setMode("running"); beginTurn(0); kick();
+  follow(document.querySelector(".net"), "start");
 };
-$("word").focus();
+$("pause").onclick = () => {
+  if (mode !== "running") return;
+  paused = !paused; $("pause").textContent = paused ? "Resume" : "Pause";
+  if (!paused) kick();
+};
+function setPace(name) {
+  pace = name; localStorage.setItem("wn_pace", name);
+  for (const b of $("pace").children) b.setAttribute("aria-checked", String(b.dataset.pace === name));
+}
+for (const b of $("pace").children) b.onclick = () => setPace(b.dataset.pace);
+setPace(pace);
+
+// ------------------------------------------------------------------ drawing
+
+const cv = $("cv"), ctx = cv.getContext("2d"), scope = $("scope"), tip = $("tip");
+const rest = document.createElement("canvas"), rctx = rest.getContext("2d");   // everything that never changes
+const AMBER = "255,159,67", BLUE = "98,168,255", WHITE = "244,239,230", GREEN = "126,203,146";
+const TINT = { h: AMBER, c: BLUE, m: WHITE };
+const FONT = '"Bricolage Grotesque", system-ui, sans-serif';
+let W = 0, HT = 0, dpr = 1, labels = [], paths = [];
+
+const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const dot = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); };
+const unitXY = (b, j) => [b.x + (Math.floor(j / b.rows) + 0.5) * b.p, b.y + ((j % b.rows) + 0.5) * b.p];
+const wallXY = (i) => [wall.x + ((i % wall.cols) + 0.5) * wall.p, wall.y + (Math.floor(i / wall.cols) + 0.5) * wall.p];
+
+function layout() {
+  const w = Math.floor(scope.clientWidth); if (!w) return;
+  const narrow = w < 520, gap = narrow ? 14 : 30, laneW = (w - gap) / 2;
+  const cols = narrow ? 32 : 48, rws = Math.ceil(D / cols), p = laneW / cols, LBL = 22, sg = narrow ? 6 : 7;
+  const sh = rws * p, laneH = NC * sh + (NC - 1) * sg, hg = NH > 1 ? (laneH - NH * sh) / (NH - 1) : 0;
+  const units = (n) => `${n.toLocaleString("en")} units`;
+  labels = [
+    { x: 0, y: 14, sw: AMBER, text: "Reads the tiles", sub: narrow ? "" : `${NH} layers of ${units(D)}` },
+    { x: laneW + gap, y: 14, sw: BLUE, text: "Tallies the clues", sub: narrow ? "" : `${NC} layers of ${units(D)}` },
+  ];
+  let y = LBL;
+  H.forEach((b, l) => Object.assign(b, { x: 0, y: y + l * (sh + hg), cols, rows: rws, p }));
+  C.forEach((b, l) => Object.assign(b, { x: laneW + gap, y: y + l * (sh + sg), cols, rows: rws, p }));
+  y += laneH;
+  const yLanes = y; y += 24 + LBL;
+
+  const gc = cols * 2, gr = Math.ceil(D / gc), gp = Math.min(p, w / gc);
+  Object.assign(G, { x: (w - gc * gp) / 2, y, cols: gc, rows: gr, p: gp });
+  labels.push({ x: G.x, y: y - 9, text: "Blends the two", sub: "amber kept from the tiles, blue from the clues" });
+  if (narrow) labels[labels.length - 1].sub = "";
+  y += gr * gp;
+  const yGate = y; y += 14 + LBL;
+
+  const mc = Math.min(64, DM), mr = Math.ceil(DM / mc), mp = Math.min(p, w / mc);
+  M.forEach((b, l) => Object.assign(b, { x: (w - mc * mp) / 2, y: y + l * (mr * mp + sg), cols: mc, rows: mr, p: mp }));
+  labels.push({ x: M[0].x, y: y - 9, text: "Mixes them", sub: `2 layers of ${units(DM)}` });
+  y += 2 * mr * mp + sg;
+  const yMix = y; y += 18 + LBL;
+
+  const gut = 16, wp = Math.max(2.6, (w - gut) * 0.0048), wc = Math.floor((w - gut) / wp), wr = Math.ceil(V / wc);
+  Object.assign(wall, { x: gut, y, p: wp, cols: wc, rows: wr });
+  labels.push({ x: 0, y: y - 9, text: "Scores every word it knows", sub: `${V.toLocaleString("en")} words, A to Z` });
+  y += wr * wp + 4;
+
+  const cx = w / 2, lx = laneW / 2, rx = w - laneW / 2;
+  paths = [
+    { pts: [[lx, yLanes + 4], [lx, yLanes + 12], [cx, yLanes + 12], [cx, yLanes + 21]], at: GATE_AT - 300, dur: 300 },
+    { pts: [[rx, yLanes + 4], [rx, yLanes + 12], [cx, yLanes + 12], [cx, yLanes + 21]], at: GATE_AT - 300, dur: 300 },
+    { pts: [[cx, yGate + 3], [cx, yGate + 12]], at: MIX_AT - 160, dur: 160 },
+    { pts: [[cx, yMix + 3], [cx, yMix + 15]], at: WALL_AT - 200, dur: 200 },
+  ];
+
+  W = w; HT = Math.ceil(y); dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  cv.style.height = `${HT}px`; cv.width = Math.round(W * dpr); cv.height = Math.round(HT * dpr);
+  paintRest(); draw();
+}
+
+function paintRest() {
+  if (!W) return;
+  rest.width = cv.width; rest.height = cv.height;
+  const c = rctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, HT);
+  c.strokeStyle = "#2f3449"; c.lineWidth = 1.25; c.lineJoin = "round";
+  for (const pth of paths) { c.beginPath(); pth.pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
+  c.fillStyle = "#262b3e";
+  for (const b of blocks) for (let j = 0; j < b.n; j++) { const [x, y] = unitXY(b, j); dot(c, x, y, b.p * 0.3); }
+  c.fillStyle = "#1f2334"; const s = Math.max(1, wall.p * 0.42);
+  for (let i = 0; i < V; i++) { const [x, y] = wallXY(i); c.fillRect(x - s / 2, y - s / 2, s, s); }
+  for (const l of labels) {
+    let x = l.x;
+    if (l.sw) { c.fillStyle = `rgb(${l.sw})`; dot(c, x + 4, l.y - 4.5, 4); x += 14; }
+    c.font = `600 13.5px ${FONT}`; c.fillStyle = "#eceae4"; c.fillText(l.text, x, l.y);
+    if (l.sub) { const tw = c.measureText(l.text).width; c.font = `400 13.5px ${FONT}`; c.fillStyle = "#9296ab"; c.fillText(l.sub, x + tw + 9, l.y); }
+  }
+  if (WORDS) {       // where each letter of the alphabet starts
+    c.font = `500 10px ${FONT}`; c.fillStyle = "#737791"; let lastY = -99;
+    for (let ch = 97; ch < 123; ch++) {
+      const i = lowerBound(String.fromCharCode(ch)); if (i >= V || WORDS.charCodeAt(i * 5) !== ch) continue;
+      const y = wall.y + Math.floor(i / wall.cols) * wall.p + 8; if (y - lastY < 11.5) continue;
+      c.fillText(String.fromCharCode(ch - 32), 2, y); lastY = y;
+    }
+  }
+}
+
+function level(b, j) {               // brightness of one unit right now
+  const local = (T - b.at - (j / b.n) * b.dur * 0.55) / (b.dur * 0.45);
+  if (local <= 0) return b.old[j] * (1 - sm(T / 450));
+  if (local >= 1) return b.cur[j];
+  return b.cur[j] * (1 - (1 - local) ** 3) + Math.sin(Math.PI * local) * (0.22 + 0.5 * b.cur[j]);   // a flash as it fires
+}
+
+function along(pts, u) {
+  let total = 0; const seg = [];
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); total += d; }
+  let d = u * total;
+  for (let i = 0; i < seg.length; i++) {
+    if (d <= seg[i] || i === seg.length - 1) { const f = seg[i] ? Math.min(1, d / seg[i]) : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; }
+    d -= seg[i];
+  }
+  return pts[0];
+}
+
+function draw() {
+  if (!W) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, HT);
+  ctx.drawImage(rest, 0, 0, W, HT);
+
+  ctx.fillStyle = `rgb(${WHITE})`;
+  for (const pth of paths) {
+    const u = (T - pth.at) / pth.dur; if (u <= 0 || u >= 1) continue;
+    const [x, y] = along(pth.pts, u); ctx.globalAlpha = Math.sin(Math.PI * u); dot(ctx, x, y, 2.8);
+  }
+
+  for (const b of blocks) {
+    const r = b.p * 0.33;
+    if (b.kind !== "g") ctx.fillStyle = `rgb(${TINT[b.kind]})`;
+    for (let j = 0; j < b.n; j++) {
+      const lv = level(b, j); if (lv < 0.035) continue;
+      const [x, y] = unitXY(b, j), a = Math.min(1, 1.1 * lv ** 1.3);
+      if (b.kind === "g") ctx.fillStyle = `rgb(${b.side && b.side[j] >= 0.5 ? AMBER : BLUE})`;
+      if (lv > 0.62) { ctx.globalAlpha = (a - 0.4) * 0.3; dot(ctx, x, y, r * 2.5); }
+      ctx.globalAlpha = a; dot(ctx, x, y, r * (0.85 + 0.45 * Math.min(1, lv)));
+    }
+  }
+
+  // the word field
+  const wp = wall.p, fade = 1 - sm(T / 450), star = (b) => 0.12 + 0.88 * b ** 3, size = (b) => wp * (0.36 + 1.3 * b ** 5);
+  if (fade > 0.01 && T < wall.at) {
+    ctx.fillStyle = `rgb(${WHITE})`;
+    for (const [i, b] of wall.old) { const [x, y] = wallXY(i); ctx.globalAlpha = star(b) * fade; dot(ctx, x, y, size(b)); }
+  }
+  const prog = (T - wall.at) / WALL_MS, scan = prog * wall.rows, picked = T >= wall.pickAt, top = wall.cur.length ? wall.cur[0][0] : -1;
+  for (const [i, b] of wall.cur) {
+    const local = (scan - Math.floor(i / wall.cols)) / (wall.rows * 0.1); if (local <= 0) continue;
+    const flash = local < 1 ? Math.sin(Math.PI * local) * 0.5 : 0, isTop = picked && i === top;
+    const a = Math.min(1, star(b) * Math.min(1, local) * (picked && !isTop ? 0.6 : 1) + flash * (0.2 + b));
+    const [x, y] = wallXY(i), r = size(b) + flash;
+    ctx.fillStyle = `rgb(${isTop ? GREEN : WHITE})`;
+    if (b > 0.7) { ctx.globalAlpha = a * 0.16; dot(ctx, x, y, r * 2.6); }
+    ctx.globalAlpha = a; dot(ctx, x, y, r);
+  }
+  if (prog > 0 && prog < 1) {
+    const y = wall.y + scan * wp, g = ctx.createLinearGradient(0, y - 16, 0, y);
+    g.addColorStop(0, `rgba(${WHITE},0)`); g.addColorStop(1, `rgba(${WHITE},.14)`);
+    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(wall.x, y - 16, wall.cols * wp, 16);
+    ctx.fillStyle = `rgba(${WHITE},.65)`; ctx.fillRect(wall.x, y, wall.cols * wp, 1);
+  }
+  const ring = (i, rgb, r, a) => { const [x, y] = wallXY(i); ctx.globalAlpha = a; ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.stroke(); };
+  if (picked && top >= 0) {
+    const k = (T - wall.pickAt) / 600;
+    if (k < 1) ring(top, GREEN, 7 + 24 * k, 1 - k);
+    ring(top, GREEN, 10, Math.min(1, k * 2));
+    const [x, y] = wallXY(top);
+    ctx.font = `700 15px ${FONT}`; const tw = ctx.measureText(wall.word).width;
+    const lx = x + 18 + tw > W - 4 ? x - 18 - tw : x + 18, ly = Math.max(wall.y + 13, Math.min(wall.y + wall.rows * wp - 4, y + 5));
+    ctx.globalAlpha = Math.min(1, k * 2); ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = "#151824"; ctx.strokeText(wall.word, lx, ly);
+    ctx.fillStyle = `rgb(${GREEN})`; ctx.fillText(wall.word, lx, ly);
+  }
+  if (hl >= 0 && hl !== top) ring(hl, WHITE, 8, 0.9);
+  ctx.globalAlpha = 1;
+}
+
+// point at the word field to read it
+function point(e) {
+  if (!WORDS || !W) return;
+  const box = cv.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+  if (x < wall.x || x >= wall.x + wall.cols * wall.p || y < wall.y || y >= wall.y + wall.rows * wall.p) return unpoint();
+  let best = -1, bestD = 100, bright = 0;
+  if (T >= wall.at + WALL_MS) for (const [i, b] of wall.cur) { const [wx, wy] = wallXY(i), d = (wx - x) ** 2 + (wy - y) ** 2; if (d < bestD) { bestD = d; best = i; bright = b; } }
+  if (best < 0) { best = Math.floor((y - wall.y) / wall.p) * wall.cols + Math.floor((x - wall.x) / wall.p); if (best >= V) return unpoint(); }
+  const chance = bright ? fmtPct(10 ** (8 * bright - 8)) : wall.cur.length && T >= wall.at + WALL_MS ? "not in the running" : "";
+  tip.innerHTML = `<b>${wordAt(best).toUpperCase()}</b>${chance}`;
+  tip.style.left = `${Math.max(70, Math.min(W - 70, x))}px`; tip.style.top = `${y}px`; tip.classList.remove("hidden");
+  hl = best; if (!raf) draw();
+}
+function unpoint() { if (hl < 0 && tip.classList.contains("hidden")) return; tip.classList.add("hidden"); hl = -1; if (!raf) draw(); }
+cv.addEventListener("pointermove", point);
+cv.addEventListener("pointerdown", point);
+cv.addEventListener("pointerleave", unpoint);
+
+new ResizeObserver(layout).observe(scope);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { paintRest(); draw(); });
+fetch(`${API}/words`).then((r) => (r.ok ? r.text() : "")).then((t) => { if (t.length === V * 5) { WORDS = t; paintRest(); draw(); } }).catch(() => {});
+
+paintSlots();
+if (matchMedia("(pointer: fine)").matches) inp.focus({ preventScroll: true });
 </script>
 </body>
 </html>

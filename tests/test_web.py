@@ -3,6 +3,7 @@
 import base64
 import json
 
+import torch
 from fastapi.testclient import TestClient
 
 from wordlenet.data.vocab import load_vocab
@@ -131,3 +132,48 @@ def test_admin_requires_password() -> None:
     csv_text = client.get(f"{GAME}/admin/runs.csv", headers=ok).text
     assert csv_text.splitlines()[0].startswith("id,created_at,ip,")
     assert "crane" in csv_text
+
+
+def test_layer_trace_matches_the_model_and_reaches_the_page() -> None:
+    from wordlenet.engine.feedback import compute_feedback
+    from wordlenet.models.encoding import encode_game_states
+    from wordlenet.web.trace import forward_with_trace
+
+    vocab = load_vocab()
+    model = build_model(
+        "wordlenet", vocab, head_type="gated_compositional",
+        d_stream=64, d_model=96, n_transformer_layers=2, n_constraint_blocks=2,
+    )
+    model.eval()
+    histories = [
+        [],
+        [("slate", compute_feedback("slate", "fjord"))],
+        [("slate", compute_feedback("slate", "vivid")), ("poind", compute_feedback("poind", "vivid"))],
+    ]
+    for history in histories:
+        with torch.no_grad():
+            expected, _ = model(encode_game_states([history]))
+        got, raw = forward_with_trace(model, history)
+        assert torch.allclose(got, expected[0], atol=1e-4), "traced pass must equal the real one"
+        assert len(raw["attention"]) == 2 and raw["attention"][0].numel() == 5 * len(history)
+        assert float(raw["gate"].min()) >= 0.0 and float(raw["gate"].max()) <= 1.0
+
+    client = _make_client()
+    steps = _solve(client, "crane")["steps"]
+    for i, step in enumerate(steps):
+        net = step["net"]
+        assert len(base64.b64decode(net["history"][0])) == 64
+        assert len(base64.b64decode(net["clues"][0])) == 64
+        assert len(base64.b64decode(net["gate"])) == 64
+        assert len(base64.b64decode(net["mixed"][1])) == 96
+        assert len(net["attention"][0]) == 5 * i
+        assert 0.0 <= net["history_share"] <= 1.0
+        assert net["words"] and all(0 <= w < vocab.vocab_size and 1 <= q <= 255 for w, q in net["words"])
+
+
+def test_word_list_matches_the_models_output_order() -> None:
+    vocab = load_vocab()
+    text = _make_client().get(f"{GAME}/api/words").text
+    assert len(text) == 5 * vocab.vocab_size
+    for i in (0, 1234, vocab.vocab_size - 1):
+        assert text[5 * i : 5 * i + 5] == vocab.decode_word(i)
