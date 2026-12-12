@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Projects · Luka Marković (luka98122)</title>
-<meta name="description" content="Things Luka Marković has built. First up: WordleNet, a neural network that plays Wordle, which you can try in the browser.">
+<meta name="description" content="Things Luka Marković has built: a neural network that plays Wordle and a chess engine you can both try in the browser, plus machine-learning and tooling projects.">
 <link rel="canonical" href="https://luka98122.com/projects">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://luka98122.com/projects">
 <meta property="og:site_name" content="Luka Marković">
 <meta property="og:title" content="Projects · Luka Marković">
-<meta property="og:description" content="Things I've built. First up: WordleNet, a neural network that plays Wordle. Pick a word and watch it play.">
+<meta property="og:description" content="Things I've built. Two of them run right in your browser: a neural network that plays Wordle, and a chess engine you can play against.">
 <meta property="og:image" content="https://luka98122.com/projects/wordlenet/assets/demo_solve.gif">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,6 +35,8 @@
   .card { position:relative; background:var(--card); border:1px solid var(--stroke); border-radius:20px; overflow:hidden;
           opacity:0; transform:translateY(14px); animation:rise .6s cubic-bezier(.2,.7,.2,1) forwards }
   .card:nth-child(2) { animation-delay:.08s }
+  .more .card:nth-child(1) { animation-delay:.14s } .more .card:nth-child(2) { animation-delay:.18s }
+  .more .card:nth-child(3) { animation-delay:.22s } .more .card:nth-child(4) { animation-delay:.26s }
   @keyframes rise { to { opacity:1; transform:none } }
 
   .proj { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:26px; align-items:center; padding:24px;
@@ -65,14 +67,28 @@
              transition:color .15s, border-color .15s }
   .links a:hover { color:var(--fg); border-color:#3a3a40 }
 
-  .soon { padding:22px 24px; border-style:dashed; background:transparent; color:var(--muted) }
+  /* chess card: a small board */
+  .cboard { display:grid; grid-template-columns:repeat(8,26px); grid-template-rows:repeat(8,26px); border-radius:8px; overflow:hidden; justify-self:end }
+  .cboard span { background:#e7ead9; display:block } .cboard span.d { background:#7b9160 }
+  .cboard img { width:100%; height:100%; display:block }
+
+  /* the rest: smaller cards that link out */
+  .more { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+  .small { padding:22px 0 0; display:flex; flex-direction:column }
+  .small .k, .small h3, .small p { padding:0 24px }
+  .small h3 { font-size:22px; letter-spacing:-.03em; line-height:1.1; margin:8px 0 8px; font-weight:700 }
+  .small p { color:var(--muted); margin:0 0 18px; font-size:15.5px; flex:1 }
+  .small p b { color:var(--fg); font-weight:500 }
   footer { margin-top:26px; color:var(--muted); font-size:13px; text-align:center }
   footer a:hover { color:var(--fg) }
 
   @media (max-width:760px) {
     .proj { grid-template-columns:1fr; gap:20px; padding:20px }
     .mini { justify-self:start } .mini span { width:40px; font-size:18px }
+    .cboard { justify-self:start }
     .links { padding:0 20px 18px }
+    .more { grid-template-columns:minmax(0,1fr) }
+    .small { padding-top:18px } .small .k, .small h3, .small p { padding:0 20px }
   }
   @media (prefers-reduced-motion: reduce) { .card { opacity:1; transform:none; animation:none } .proj, .cta i { transition:none } }
 </style>
@@ -82,7 +98,7 @@
   <nav class="crumbs"><a href="/">luka98122</a><span>/</span><b>projects</b></nav>
 
   <h1>Things I've <em>built.</em></h1>
-  <p class="lede">A short list for now. Each one runs right here, so you can try it instead of reading about it.</p>
+  <p class="lede">The first two run right here, so you can try them instead of reading about them. The rest link to their code.</p>
 
   <main class="list">
     <article class="card">
@@ -111,7 +127,63 @@
       </div>
     </article>
 
-    <div class="card soon">More projects are on the way.</div>
+    <article class="card">
+      <a class="proj" href="/projects/chess/">
+        <div>
+          <div class="k">Game AI · playable</div>
+          <h2>Chess Engine</h2>
+          <p>A chess engine written from scratch in C#, with Stribor Pavlović. <b>It runs in your browser, so you can play against it right here</b> and see how far ahead it looked on every move.</p>
+          <div class="stats">
+            <div class="stat"><b>12</b><span>64-bit numbers hold the whole board</span></div>
+            <div class="stat"><b>0</b><span>moves sent to a server</span></div>
+          </div>
+          <span class="cta">Play a game <i>→</i></span>
+        </div>
+        <div class="cboard" aria-label="A chess position: the Ruy Lopez opening"><span><img alt="" loading="lazy" src="/projects/chess/pieces/bR.png"></span><span class="d"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/bB.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/bQ.png"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/bK.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/bB.png"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/bN.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/bR.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/bP.png"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/bP.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/bP.png"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/bP.png"></span><span class="d"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/bP.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/bP.png"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/bP.png"></span><span></span><span class="d"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/bN.png"></span><span class="d"></span><span></span><span class="d"></span><span></span><span class="d"></span><span class="d"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/wB.png"></span><span class="d"></span><span></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/bP.png"></span><span></span><span class="d"></span><span></span><span></span><span class="d"></span><span></span><span class="d"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/wP.png"></span><span class="d"></span><span></span><span class="d"></span><span class="d"></span><span></span><span class="d"></span><span></span><span class="d"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/wN.png"></span><span class="d"></span><span></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/wP.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/wP.png"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/wP.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/wP.png"></span><span></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/wP.png"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/wP.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/wP.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/wR.png"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/wN.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/wB.png"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/wQ.png"></span><span class="d"><img alt="" loading="lazy" src="/projects/chess/pieces/wK.png"></span><span></span><span class="d"></span><span><img alt="" loading="lazy" src="/projects/chess/pieces/wR.png"></span></div>
+      </a>
+      <div class="links">
+        <a href="https://github.com/Luka98122/Chess-Engine" rel="noopener">Source on GitHub</a>
+      </div>
+    </article>
+
+    <div class="more">
+      <article class="card small">
+        <div class="k">Browser extension · on the Chrome Web Store</div>
+        <h3>Better YouTube</h3>
+        <p>Makes YouTube less distracting: it hides the home feed and the recommendations, blurs the video when you switch tabs, and moves the comments beside the player.</p>
+        <div class="links">
+          <a href="https://chromewebstore.google.com/detail/better-youtube/maeahjaojjmpaencepabgbonehmelaob" rel="noopener">Add to Chrome</a>
+          <a href="https://github.com/Luka98122/Better-Youtube" rel="noopener">Source on GitHub</a>
+        </div>
+      </article>
+
+      <article class="card small">
+        <div class="k">Petnica Science Center · Python</div>
+        <h3>Regex Engine</h3>
+        <p>A regular-expression engine built from scratch. It turns a pattern into a syntax tree, then matches text by trying each branch and backing up when one fails.</p>
+        <div class="links">
+          <a href="https://github.com/Luka98122/Regex-Engine" rel="noopener">Source on GitHub</a>
+        </div>
+      </article>
+
+      <article class="card small">
+        <div class="k">Machine learning · PyTorch</div>
+        <h3>Malware Classification</h3>
+        <p>Turns Windows malware files into grayscale images and trains a neural network to tell nine malware families apart. <b>98.3%</b> validation accuracy on Microsoft's malware dataset.</p>
+        <div class="links">
+          <a href="https://github.com/Luka98122/Malware-Classification" rel="noopener">Source on GitHub</a>
+        </div>
+      </article>
+
+      <article class="card small">
+        <div class="k">Machine learning · medical imaging</div>
+        <h3>Brain Tumor Detection</h3>
+        <p>Finds and outlines brain tumours in MRI scans with a fine-tuned U-Net model. Built with Elena Anđelković at PFE; <b>F1 score 0.93</b>.</p>
+        <div class="links">
+          <a href="https://github.com/Luka98122/BrainTumorDetection" rel="noopener">Source on GitHub</a>
+        </div>
+      </article>
+    </div>
   </main>
 
   <footer><a href="/">← luka98122.com</a></footer>

@@ -40,7 +40,11 @@ def test_pages_render_without_leftover_placeholders() -> None:
         assert r.status_code == 200
         assert marker in r.text
         assert "{{" not in r.text
-    assert f'href="{GAME}"' in client.get("/projects").text
+    projects = client.get("/projects").text
+    assert f'href="{GAME}"' in projects
+    assert 'href="/projects/chess/"' in projects
+    for repo in ("Chess-Engine", "Better-Youtube", "Regex-Engine", "Malware-Classification", "BrainTumorDetection"):
+        assert f"github.com/Luka98122/{repo}" in projects
     assert client.get("/projects/healthz").text == "ok"
 
 
