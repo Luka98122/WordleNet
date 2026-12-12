@@ -37,6 +37,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "wordlenet.viewer" = ["static/*.html"]
+"wordlenet.web" = ["static/*.html"]
 
 [tool.ruff]
 line-length = 100

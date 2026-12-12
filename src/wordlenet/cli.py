@@ -1,4 +1,4 @@
-"""Command-line interface for WordleNet (`play`, `watch`, `eval`, `info`)."""
+"""Command-line interface for WordleNet (`play`, `watch`, `serve`, `eval`)."""
 
 from __future__ import annotations
 
@@ -25,6 +25,16 @@ def _cmd_watch(args: argparse.Namespace) -> int:
     if args.open:
         webbrowser.open(url)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    from wordlenet.web import create_web_app
+
+    app = create_web_app(analytics_db=args.analytics_db, checkpoint_path=args.checkpoint)
+    print(f"\n  WordleNet hosted site running at http://{args.host}:{args.port}/projects\n")
+    # Behind nginx: the app reads the visitor IP from X-Real-IP itself (see web.app.client_ip).
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info", proxy_headers=False)
     return 0
 
 
@@ -102,6 +112,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_watch.add_argument("--device", type=str, default="cpu")
     p_watch.add_argument("--open", action="store_true", help="Open browser tab automatically")
     p_watch.set_defaults(func=_cmd_watch)
+
+    p_serve = sub.add_parser("serve", help="Run the public hosted site (/projects + game + run analytics)")
+    p_serve.add_argument("--checkpoint", type=Path, default=DEFAULT_CHECKPOINT)
+    p_serve.add_argument("--host", type=str, default="127.0.0.1")
+    p_serve.add_argument("--port", type=int, default=7500)
+    p_serve.add_argument(
+        "--analytics-db", type=Path, default=None,
+        help="SQLite file for run analytics (default: $WORDLENET_ANALYTICS_DB or .cache/analytics.db)",
+    )
+    p_serve.set_defaults(func=_cmd_serve)
 
     p_play = sub.add_parser("play", help="Watch WordleNet solve a word in the terminal")
     p_play.add_argument("--word", "-w", type=str, default=None, help="5-letter secret word (random unseen if omitted)")

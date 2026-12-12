@@ -1,0 +1,44 @@
+# /etc/systemd/system/wordlenet-web.service
+# luka98122.com/projects : portfolio page + WordleNet game + run analytics.
+# Install:  sudo cp deploy/wordlenet-web.service /etc/systemd/system/
+#           sudo systemctl daemon-reload && sudo systemctl enable --now wordlenet-web
+
+[Unit]
+Description=luka98122.com/projects (portfolio + WordleNet game + run analytics)
+After=network.target
+
+[Service]
+Type=simple
+User=luka
+WorkingDirectory=/home/luka/src/repos/WordleNet
+# WORDLENET_ADMIN_PASSWORD (analytics dashboard login, user "luka") lives here, root-owned.
+EnvironmentFile=/etc/wordlenet-web.env
+Environment=WORDLENET_ANALYTICS_DB=/var/lib/wordlenet/analytics.db
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/home/luka/src/repos/WordleNet/.venv/bin/python -m wordlenet.cli serve --host 127.0.0.1 --port 7500
+Restart=always
+RestartSec=3
+SyslogIdentifier=wordlenet-web
+
+# Run analytics (SQLite) live in /var/lib/wordlenet, outside the code checkout.
+StateDirectory=wordlenet
+StateDirectoryMode=0750
+
+# Keep a small model from ever crowding the other sites on this box.
+MemoryMax=1G
+CPUQuota=150%
+
+# Hardening (mirrors the linkhub service)
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
