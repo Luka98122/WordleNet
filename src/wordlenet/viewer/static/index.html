@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WordleNet — Watch the Neural Network Play Wordle</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-2: #1b2232;
+      --border: #283247;
+      --text: #eef2ff;
+      --muted: #8b98b2;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #538d4e;
+      --green-bright: #4ade80;
+      --yellow: #b59f3b;
+      --gray: #3a3a3c;
+      --danger: #f87171;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #151c2e 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 22px 20px 44px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-tiles {
+      display: flex;
+      gap: 4px;
+    }
+
+    .logo-tile {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.02em;
+    }
+
+    .logo-tile.g { background: var(--green); }
+    .logo-tile.y { background: var(--yellow); }
+    .logo-tile.x { background: var(--gray); }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .header-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill strong { color: var(--text); font-weight: 600; }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green-bright);
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.7);
+    }
+
+    /* Mode Tabs */
+    .mode-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 16px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(129, 140, 248, 0.22));
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .session-stats {
+      display: flex;
+      gap: 16px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .session-stats span strong {
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Main 2-column grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 430px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .card-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Word Input Bar */
+    .word-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .word-input {
+      flex: 1;
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .word-input:focus { border-color: var(--accent); }
+    .word-input.invalid { border-color: var(--danger); }
+    .word-input.valid { border-color: var(--green); }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 10px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: #232c40;
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      border-color: rgba(129, 140, 248, 0.5);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      border-color: #93c5fd;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .validation-line {
+      min-height: 20px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .validation-line .ok { color: var(--green-bright); }
+    .validation-line .err { color: var(--danger); }
+
+    .challenge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .chip code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .chip span {
+      color: var(--muted);
+      font-size: 10.5px;
+    }
+
+    /* Wordle 6x5 Board */
+    .board {
+      display: grid;
+      grid-template-rows: repeat(6, 58px);
+      gap: 7px;
+      width: 318px;
+      margin: 6px auto 16px;
+    }
+
+    .board-row {
+      display: grid;
+      grid-template-columns: repeat(5, 58px);
+      gap: 7px;
+    }
+
+    .tile {
+      width: 58px;
+      height: 58px;
+      border: 2px solid #2b354a;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      font-weight: 800;
+      text-transform: uppercase;
+      user-select: none;
+      background: rgba(15, 19, 29, 0.7);
+      transition: transform 0.22s ease, background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .tile.filled {
+      border-color: #52617d;
+      animation: pop 0.15s ease;
+    }
+
+    .tile.clickable {
+      cursor: pointer;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .tile.clickable:hover {
+      transform: scale(1.04);
+    }
+
+    .tile.flip {
+      animation: flipTile 0.48s ease forwards;
+    }
+
+    .tile.t0 { background: var(--gray); border-color: var(--gray); color: #fff; }
+    .tile.t1 { background: var(--yellow); border-color: var(--yellow); color: #fff; }
+    .tile.t2 { background: var(--green); border-color: var(--green); color: #fff; }
+
+    .tile.win-bounce {
+      animation: bounce 0.55s ease forwards;
+    }
+
+    @keyframes pop {
+      0% { transform: scale(0.9); }
+      55% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes flipTile {
+      0% { transform: rotateX(0deg); }
+      48% { transform: rotateX(90deg); }
+      100% { transform: rotateX(0deg); }
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-10px); }
+      65% { transform: translateY(2px); }
+    }
+
+    /* Status banner under board */
+    .status-banner {
+      text-align: center;
+      min-height: 32px;
+      padding: 6px 12px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .status-banner.win {
+      background: rgba(83, 141, 78, 0.2);
+      border-color: rgba(74, 222, 128, 0.45);
+      color: var(--green-bright);
+    }
+
+    .status-banner.lose {
+      background: rgba(248, 113, 113, 0.14);
+      border-color: rgba(248, 113, 113, 0.4);
+      color: var(--danger);
+    }
+
+    /* Playback controls */
+    .playback-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 82px;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* Mystery mode panel */
+    .mystery-box {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+
+    .mystery-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* Right side: Neural Inspector */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 640px) {
+      .telemetry-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .metric-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .metric-val {
+      font-size: 18px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-top: 2px;
+      color: var(--text);
+    }
+
+    .metric-val.accent { color: var(--accent); }
+    .metric-val.green { color: var(--green-bright); }
+
+    /* Top-K probability table */
+    .pred-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 18px;
+    }
+
+    .pred-row {
+      display: grid;
+      grid-template-columns: 28px 72px 1fr 58px 76px;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(27, 34, 50, 0.6);
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .pred-row.chosen {
+      background: rgba(56, 189, 248, 0.11);
+      border-color: rgba(56, 189, 248, 0.42);
+    }
+
+    .pred-rank {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .pred-word {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+    }
+
+    .bar-track {
+      height: 10px;
+      background: #0f1420;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pred-row.chosen .bar-fill {
+      background: linear-gradient(90deg, #4ade80, #38bdf8);
+    }
+
+    .pred-pct {
+      text-align: right;
+      font-size: 12.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #cbd5e1;
+    }
+
+    .pred-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-align: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-chosen { background: rgba(74, 222, 128, 0.18); color: var(--green-bright); }
+    .badge-probe { background: rgba(251, 191, 36, 0.16); color: #fbbf24; }
+    .badge-alt { background: rgba(148, 163, 184, 0.12); color: var(--muted); }
+
+    /* Entropy chart */
+    .spark-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+    }
+
+    .spark-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    /* Keyboard */
+    .keyboard {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .kb-row {
+      display: flex;
+      gap: 5px;
+    }
+
+    .key {
+      min-width: 34px;
+      height: 38px;
+      border-radius: 6px;
+      background: #232c40;
+      border: 1px solid #33415c;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      transition: all 0.2s ease;
+    }
+
+    .key.k0 { background: #1c2028; border-color: #262b35; color: #5b6475; }
+    .key.k1 { background: var(--yellow); border-color: var(--yellow); color: #fff; }
+    .key.k2 { background: var(--green); border-color: var(--green); color: #fff; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo-tiles">
+          <div class="logo-tile g">W</div>
+          <div class="logo-tile y">N</div>
+          <div class="logo-tile g">N</div>
+        </div>
+        <div>
+          <h1>WordleNet Live Viewer</h1>
+          <div class="subtitle">End-to-end neural network Wordle solver — game state in, valid 5-letter English word out</div>
+        </div>
+      </div>
+      <div class="header-badges" id="model-badges">
+        <div class="pill"><span class="dot"></span> Loading model...</div>
+      </div>
+    </header>
+
+    <div class="mode-bar">
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-watch" onclick="setMode('watch')">Pick a Word &amp; Watch</button>
+        <button class="tab-btn" id="tab-mystery" onclick="setMode('mystery')">Mystery Mode (Human Feedback)</button>
+      </div>
+      <div class="session-stats">
+        <span>Watched: <strong id="stat-games">0</strong></span>
+        <span>Win Rate: <strong id="stat-winrate">—</strong></span>
+        <span>Avg Guesses: <strong id="stat-avg">—</strong></span>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- LEFT COLUMN: Controls + Wordle Board -->
+      <div class="card">
+        <div class="card-title">
+          <span id="left-title">Pick Any 5-Letter English Word</span>
+          <span id="turn-badge" style="color: var(--accent);">Turn 0 / 6</span>
+        </div>
+
+        <!-- Mode 1: Pick a word -->
+        <div id="watch-controls">
+          <form class="word-form" onsubmit="event.preventDefault(); startWatch();">
+            <input
+              type="text"
+              id="secret-input"
+              class="word-input"
+              maxlength="5"
+              placeholder="CRANE"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="submit" class="btn btn-primary" id="solve-btn">Watch AI</button>
+            <button type="button" class="btn" onclick="pickRandom('test')" title="Pick a random held-out unseen test word">🎲</button>
+          </form>
+          <div class="validation-line" id="validation-line">
+            <span>Type any of the 12,953 valid 5-letter English words</span>
+          </div>
+          <div class="challenge-row" id="challenge-row"></div>
+        </div>
+
+        <!-- Mode 2: Mystery feedback -->
+        <div id="mystery-controls" class="hidden">
+          <div class="mystery-box">
+            <strong>Think of any 5-letter English word in your head!</strong><br />
+            Click tiles on the active row to cycle <b>Gray → Yellow → Green</b> matching your word, then click <b>Submit Feedback</b>.
+            <div class="mystery-actions">
+              <button class="btn btn-primary btn-sm" id="mystery-submit-btn" onclick="submitMysteryFeedback()">Submit Feedback</button>
+              <button class="btn btn-sm" onclick="resetMystery()">Restart Mystery</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6x5 Wordle Grid -->
+        <div class="board" id="board"></div>
+
+        <div class="status-banner" id="status-banner">
+          Choose a secret word above and watch WordleNet deduce it in real time.
+        </div>
+
+        <!-- Playback controls (Watch mode) -->
+        <div class="playback-bar" id="playback-bar">
+          <button class="btn btn-sm" id="btn-prev" onclick="stepMove(-1)" disabled>◀ Step</button>
+          <button class="btn btn-sm btn-primary" id="btn-play" onclick="togglePlay()" disabled>▶ Play</button>
+          <button class="btn btn-sm" id="btn-next" onclick="stepMove(1)" disabled>Step ▶</button>
+          <button class="btn btn-sm" id="btn-replay" onclick="replayEpisode()" disabled>↺ Replay</button>
+        </div>
+
+        <div class="controls-row">
+          <div class="slider-group">
+            <span>Speed</span>
+            <input type="range" id="speed-slider" min="0.5" max="3" step="0.25" value="1.25" oninput="updateSpeedLabel()" />
+            <strong id="speed-label">1.25x</strong>
+          </div>
+          <div class="slider-group">
+            <span>Temp</span>
+            <input type="range" id="temp-slider" min="0" max="1" step="0.1" value="0" oninput="updateTempLabel()" />
+            <strong id="temp-label">0.0</strong>
+          </div>
+          <label class="toggle-label" title="When checked, runs raw argmax over all 12,953 logits with zero masking">
+            <input type="checkbox" id="pure-nn-toggle" checked />
+            <span>Pure Unconstrained NN</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Neural Policy Inspector -->
+      <div class="card">
+        <div class="card-title">
+          <span>Neural Policy Inspector (12,953-Word Softmax)</span>
+          <span id="strategy-pill" style="color: var(--accent);">Idle</span>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="metric-box">
+            <div class="metric-label">Policy Entropy</div>
+            <div class="metric-val accent" id="m-entropy">—</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Value Estimate</div>
+            <div class="metric-val" id="m-value">—</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">NN Latency</div>
+            <div class="metric-val green" id="m-latency">—</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Top-1 Confidence</div>
+            <div class="metric-val" id="m-conf">—</div>
+          </div>
+        </div>
+
+        <div class="spark-card">
+          <div class="spark-header">
+            <span>Uncertainty Collapse Across Turns (Policy Entropy in Bits)</span>
+            <span id="spark-summary">Waiting for episode...</span>
+          </div>
+          <svg id="entropy-svg" width="100%" height="68" viewBox="0 0 560 68" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="card-title" style="margin-bottom: 10px;">
+          <span>Top-10 Neural Network Candidate Guesses</span>
+          <span style="font-size: 11px; color: var(--muted); text-transform: none; letter-spacing: 0;">Single forward pass · zero search</span>
+        </div>
+        <div class="pred-list" id="pred-list">
+          <div style="color: var(--muted); font-size: 13px; padding: 14px 4px;">
+            Start a game to inspect WordleNet's live probability distribution across all 12,953 valid 5-letter English words.
+          </div>
+        </div>
+
+        <div class="card-title" style="margin-bottom: 10px;">
+          <span>Discovered Letter State</span>
+        </div>
+        <div class="keyboard" id="keyboard"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KB_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+    let mode = "watch";
+    let currentTrace = null;
+    let revealedTurns = 0;
+    let isPlaying = false;
+    let playTimer = null;
+
+    // Mystery mode state
+    let mysteryHistory = [];
+    let mysteryActiveGuess = null;
+    let mysteryActiveTiles = [0, 0, 0, 0, 0];
+    let mysteryTraces = [];
+
+    // Session stats
+    let sessionGames = 0;
+    let sessionWins = 0;
+    let sessionTurnSum = 0;
+
+    function initBoard() {
+      const board = document.getElementById("board");
+      board.innerHTML = "";
+      for (let r = 0; r < 6; r++) {
+        const row = document.createElement("div");
+        row.className = "board-row";
+        for (let c = 0; c < 5; c++) {
+          const tile = document.createElement("div");
+          tile.className = "tile";
+          tile.id = `tile-${r}-${c}`;
+          tile.addEventListener("click", () => onTileClick(r, c));
+          row.appendChild(tile);
+        }
+        board.appendChild(row);
+      }
+    }
+
+    function initKeyboard() {
+      const kb = document.getElementById("keyboard");
+      kb.innerHTML = "";
+      for (const rowStr of KB_ROWS) {
+        const row = document.createElement("div");
+        row.className = "kb-row";
+        for (const ch of rowStr) {
+          const k = document.createElement("div");
+          k.className = "key";
+          k.id = `key-${ch}`;
+          k.textContent = ch;
+          row.appendChild(k);
+        }
+        kb.appendChild(row);
+      }
+    }
+
+    async function loadInfo() {
+      const res = await fetch("/api/info");
+      const info = await res.json();
+      const paramsM = (info.num_parameters / 1e6).toFixed(2);
+      const testWr = info.metrics?.test_win_rate != null
+        ? `${(info.metrics.test_win_rate * 100).toFixed(1)}% unseen win`
+        : `${info.num_test_words} unseen test words`;
+
+      document.getElementById("model-badges").innerHTML = `
+        <div class="pill"><span class="dot"></span> <strong>${info.model_name}</strong> (${paramsM}M params)</div>
+        <div class="pill">Vocab: <strong>${info.vocab_size.toLocaleString()}</strong> valid 5-letter words</div>
+        <div class="pill">Benchmark: <strong>${testWr}</strong></div>
+      `;
+
+      const row = document.getElementById("challenge-row");
+      row.innerHTML = "";
+      for (const ch of info.challenges) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip";
+        btn.innerHTML = `<code>${ch.word.toUpperCase()}</code><span>${ch.tag}</span>`;
+        btn.onclick = () => {
+          document.getElementById("secret-input").value = ch.word.toUpperCase();
+          validateInput(ch.word);
+          startWatch(ch.word);
+        };
+        row.appendChild(btn);
+      }
+    }
+
+    async function validateInput(val) {
+      const input = document.getElementById("secret-input");
+      const line = document.getElementById("validation-line");
+      const w = (val || "").trim().toLowerCase();
+      input.classList.remove("valid", "invalid");
+      if (w.length < 5) {
+        line.innerHTML = `<span>Enter a 5-letter English word (${w.length}/5)</span>`;
+        return false;
+      }
+      const res = await fetch(`/api/validate/${encodeURIComponent(w)}`);
+      const data = await res.json();
+      if (data.valid) {
+        input.classList.add("valid");
+        const tag = data.is_unseen_test
+          ? "Unseen Held-Out Test Word"
+          : data.is_official_answer
+          ? "Official Wordle Answer"
+          : "Valid Broad-Dictionary Word";
+        line.innerHTML = `<span class="ok">✓ Valid 5-letter English word</span><span>${tag}</span>`;
+        return true;
+      } else {
+        input.classList.add("invalid");
+        line.innerHTML = `<span class="err">✗ '${w.toUpperCase()}' is not in the 12,953-word dictionary</span>`;
+        return false;
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initBoard();
+      initKeyboard();
+      loadInfo();
+      const inp = document.getElementById("secret-input");
+      inp.addEventListener("input", (e) => validateInput(e.target.value));
+    });
+
+    function setMode(newMode) {
+      stopPlayback();
+      mode = newMode;
+      document.getElementById("tab-watch").classList.toggle("active", mode === "watch");
+      document.getElementById("tab-mystery").classList.toggle("active", mode === "mystery");
+      document.getElementById("watch-controls").classList.toggle("hidden", mode !== "watch");
+      document.getElementById("playback-bar").classList.toggle("hidden", mode !== "watch");
+      document.getElementById("mystery-controls").classList.toggle("hidden", mode !== "mystery");
+      document.getElementById("left-title").textContent =
+        mode === "watch" ? "Pick Any 5-Letter English Word" : "Mystery Mode — Click Tiles to Score";
+
+      if (mode === "mystery") {
+        resetMystery();
+      } else {
+        clearBoardUI();
+      }
+    }
+
+    async function pickRandom(pool) {
+      const res = await fetch(`/api/random?pool=${pool}`);
+      const data = await res.json();
+      document.getElementById("secret-input").value = data.word.toUpperCase();
+      await validateInput(data.word);
+      startWatch(data.word);
+    }
+
+    function updateSpeedLabel() {
+      document.getElementById("speed-label").textContent = `${document.getElementById("speed-slider").value}x`;
+    }
+
+    function updateTempLabel() {
+      document.getElementById("temp-label").textContent = Number(document.getElementById("temp-slider").value).toFixed(1);
+    }
+
+    function clearBoardUI() {
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 5; c++) {
+          const t = document.getElementById(`tile-${r}-${c}`);
+          t.textContent = "";
+          t.className = "tile";
+        }
+      }
+      for (const rowStr of KB_ROWS) {
+        for (const ch of rowStr) {
+          document.getElementById(`key-${ch}`).className = "key";
+        }
+      }
+      document.getElementById("turn-badge").textContent = "Turn 0 / 6";
+      document.getElementById("status-banner").className = "status-banner";
+      document.getElementById("status-banner").textContent =
+        "Choose a secret word above and watch WordleNet deduce it in real time.";
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      if (playTimer) {
+        clearTimeout(playTimer);
+        playTimer = null;
+      }
+      const playBtn = document.getElementById("btn-play");
+      if (playBtn) playBtn.textContent = "▶ Play";
+    }
+
+    async function startWatch(forcedWord) {
+      stopPlayback();
+      const input = document.getElementById("secret-input");
+      const secret = (forcedWord || input.value || "").trim().toLowerCase();
+      if (secret.length !== 5) {
+        await validateInput(secret);
+        return;
+      }
+      const valid = await validateInput(secret);
+      if (!valid) return;
+
+      const temperature = parseFloat(document.getElementById("temp-slider").value);
+      const allow_repeats = document.getElementById("pure-nn-toggle").checked;
+
+      const res = await fetch("/api/solve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ secret, temperature, allow_repeats, top_k: 10 }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        document.getElementById("status-banner").className = "status-banner lose";
+        document.getElementById("status-banner").textContent = err.detail || "Error solving word.";
+        return;
+      }
+
+      currentTrace = await res.json();
+      revealedTurns = 0;
+      clearBoardUI();
+      updatePlaybackButtons();
+
+      // Update session stats once per newly solved game
+      sessionGames += 1;
+      if (currentTrace.won) sessionWins += 1;
+      sessionTurnSum += currentTrace.won ? currentTrace.num_turns : 7;
+      document.getElementById("stat-games").textContent = String(sessionGames);
+      document.getElementById("stat-winrate").textContent = `${((sessionWins / sessionGames) * 100).toFixed(1)}%`;
+      document.getElementById("stat-avg").textContent = (sessionTurnSum / sessionGames).toFixed(2);
+
+      // Start animated playback immediately!
+      isPlaying = true;
+      document.getElementById("btn-play").textContent = "⏸ Pause";
+      scheduleNextReveal();
+    }
+
+    function scheduleNextReveal() {
+      if (!isPlaying || !currentTrace) return;
+      if (revealedTurns >= currentTrace.steps.length) {
+        stopPlayback();
+        return;
+      }
+      revealedTurns += 1;
+      renderWatchState(true);
+      const speed = parseFloat(document.getElementById("speed-slider").value);
+      const delayMs = Math.round(1150 / speed);
+      if (revealedTurns < currentTrace.steps.length) {
+        playTimer = setTimeout(scheduleNextReveal, delayMs);
+      } else {
+        stopPlayback();
+      }
+    }
+
+    function togglePlay() {
+      if (!currentTrace) return;
+      if (isPlaying) {
+        stopPlayback();
+      } else {
+        if (revealedTurns >= currentTrace.steps.length) {
+          revealedTurns = 0;
+          clearBoardUI();
+        }
+        isPlaying = true;
+        document.getElementById("btn-play").textContent = "⏸ Pause";
+        scheduleNextReveal();
+      }
+    }
+
+    function stepMove(delta) {
+      if (!currentTrace) return;
+      stopPlayback();
+      const next = Math.max(0, Math.min(currentTrace.steps.length, revealedTurns + delta));
+      revealedTurns = next;
+      renderWatchState(delta > 0);
+    }
+
+    function replayEpisode() {
+      if (!currentTrace) return;
+      stopPlayback();
+      revealedTurns = 0;
+      clearBoardUI();
+      isPlaying = true;
+      document.getElementById("btn-play").textContent = "⏸ Pause";
+      scheduleNextReveal();
+    }
+
+    function updatePlaybackButtons() {
+      const has = Boolean(currentTrace);
+      document.getElementById("btn-play").disabled = !has;
+      document.getElementById("btn-replay").disabled = !has;
+      document.getElementById("btn-prev").disabled = !has || revealedTurns <= 0;
+      document.getElementById("btn-next").disabled = !has || revealedTurns >= (currentTrace?.steps.length || 0);
+    }
+
+    function renderWatchState(animateLastRow) {
+      if (!currentTrace) return;
+      const steps = currentTrace.steps.slice(0, revealedTurns);
+
+      // Reset board
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 5; c++) {
+          const tile = document.getElementById(`tile-${r}-${c}`);
+          if (r < steps.length) {
+            const st = steps[r];
+            const ch = st.guess[c].toUpperCase();
+            const code = st.tiles[c];
+            tile.textContent = ch;
+            const isNewest = animateLastRow && r === steps.length - 1;
+            const isWinRow = st.pattern === 242 && r === steps.length - 1;
+            tile.className = `tile t${code}`;
+            if (isNewest) {
+              tile.style.animationDelay = `${c * 90}ms`;
+              tile.classList.add("flip");
+              if (isWinRow) {
+                setTimeout(() => {
+                  tile.style.animationDelay = `${c * 70}ms`;
+                  tile.classList.add("win-bounce");
+                }, 520);
+              }
+            } else {
+              tile.style.animationDelay = "0ms";
+            }
+          } else {
+            tile.textContent = "";
+            tile.className = "tile";
+            tile.style.animationDelay = "0ms";
+          }
+        }
+      }
+
+      updateKeyboardFromSteps(steps);
+      updatePlaybackButtons();
+      document.getElementById("turn-badge").textContent = `Turn ${steps.length} / 6`;
+
+      const banner = document.getElementById("status-banner");
+      if (steps.length === 0) {
+        banner.className = "status-banner";
+        banner.textContent = `Ready to solve '${currentTrace.secret.toUpperCase()}'. Press Play or Step.`;
+      } else {
+        const last = steps[steps.length - 1];
+        if (last.pattern === 242) {
+          banner.className = "status-banner win";
+          banner.textContent = `✓ Solved '${currentTrace.secret.toUpperCase()}' in ${steps.length}/6 guesses!`;
+        } else if (steps.length === currentTrace.steps.length && !currentTrace.won) {
+          banner.className = "status-banner lose";
+          banner.textContent = `✗ Did not solve '${currentTrace.secret.toUpperCase()}' in 6 guesses.`;
+        } else {
+          banner.className = "status-banner";
+          const note = last.is_consistent ? "consistent candidate" : "information probe";
+          banner.textContent = `Turn ${last.turn}: WordleNet guessed ${last.guess.toUpperCase()} (${note})`;
+        }
+        renderInspector(last, steps);
+      }
+    }
+
+    function updateKeyboardFromSteps(steps) {
+      const best = {};
+      for (const st of steps) {
+        for (let i = 0; i < 5; i++) {
+          const ch = st.guess[i].toUpperCase();
+          const code = st.tiles[i];
+          if (best[ch] === undefined || code > best[ch]) {
+            best[ch] = code;
+          }
+        }
+      }
+      for (const rowStr of KB_ROWS) {
+        for (const ch of rowStr) {
+          const el = document.getElementById(`key-${ch}`);
+          el.className = best[ch] !== undefined ? `key k${best[ch]}` : "key";
+        }
+      }
+    }
+
+    function renderInspector(step, allStepsSoFar) {
+      document.getElementById("strategy-pill").textContent = step.strategy || "Playing";
+      document.getElementById("m-entropy").textContent = `${step.policy_entropy_bits.toFixed(2)} b`;
+      document.getElementById("m-value").textContent =
+        `${step.value_estimate >= 0 ? "+" : ""}${step.value_estimate.toFixed(2)}`;
+      document.getElementById("m-latency").textContent = `${step.latency_ms.toFixed(2)} ms`;
+      const top1 = step.top_predictions[0]?.prob || 0;
+      document.getElementById("m-conf").textContent = `${(top1 * 100).toFixed(1)}%`;
+
+      const list = document.getElementById("pred-list");
+      list.innerHTML = "";
+      const maxProb = Math.max(...step.top_predictions.map((p) => p.prob), 0.01);
+
+      step.top_predictions.forEach((pred, idx) => {
+        const isChosen = pred.word === step.guess;
+        const pct = (pred.prob * 100).toFixed(1);
+        const width = Math.max(2, (pred.prob / maxProb) * 100);
+        let badge = `<span class="pred-badge badge-alt">alt</span>`;
+        if (isChosen) {
+          badge = step.is_consistent
+            ? `<span class="pred-badge badge-chosen">chosen</span>`
+            : `<span class="pred-badge badge-probe">probe</span>`;
+        }
+        const row = document.createElement("div");
+        row.className = `pred-row ${isChosen ? "chosen" : ""}`;
+        row.innerHTML = `
+          <div class="pred-rank">#${idx + 1}</div>
+          <div class="pred-word">${pred.word.toUpperCase()}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${width}%"></div></div>
+          <div class="pred-pct">${pct}%</div>
+          ${badge}
+        `;
+        list.appendChild(row);
+      });
+
+      renderEntropySparkline(allStepsSoFar);
+    }
+
+    function renderEntropySparkline(steps) {
+      const svg = document.getElementById("entropy-svg");
+      const summary = document.getElementById("spark-summary");
+      if (!steps || steps.length === 0) {
+        svg.innerHTML = "";
+        summary.textContent = "Waiting for episode...";
+        return;
+      }
+
+      const maxE = Math.max(4.0, ...steps.map((s) => s.policy_entropy_bits));
+      const W = 560, H = 68, padX = 24, padY = 10;
+      const pts = steps.map((s, i) => {
+        const x = padX + (i / 5) * (W - 2 * padX);
+        const y = H - padY - (s.policy_entropy_bits / maxE) * (H - 2 * padY);
+        return { x, y, e: s.policy_entropy_bits, t: s.turn };
+      });
+
+      const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      const area = `${pts[0].x.toFixed(1)},${H - padY} ${poly} ${pts[pts.length - 1].x.toFixed(1)},${H - padY}`;
+
+      let circles = "";
+      for (const p of pts) {
+        circles += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.2" fill="#38bdf8" stroke="#0b0e14" stroke-width="1.5" />`;
+      }
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="entGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02"/>
+          </linearGradient>
+        </defs>
+        <line x1="${padX}" y1="${H - padY}" x2="${W - padX}" y2="${H - padY}" stroke="#283247" stroke-width="1" />
+        <polygon points="${area}" fill="url(#entGrad)" />
+        <polyline points="${poly}" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+        ${circles}
+      `;
+
+      const first = steps[0].policy_entropy_bits.toFixed(2);
+      const last = steps[steps.length - 1].policy_entropy_bits.toFixed(2);
+      summary.textContent = `Turn 1: ${first} bits → Turn ${steps.length}: ${last} bits`;
+    }
+
+    // ============ MYSTERY MODE ============
+    async function resetMystery() {
+      mysteryHistory = [];
+      mysteryTraces = [];
+      mysteryActiveGuess = null;
+      mysteryActiveTiles = [0, 0, 0, 0, 0];
+      clearBoardUI();
+      document.getElementById("mystery-submit-btn").disabled = false;
+      await fetchMysteryGuess();
+    }
+
+    async function fetchMysteryGuess() {
+      const temperature = parseFloat(document.getElementById("temp-slider").value);
+      const res = await fetch("/api/next-move", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          history: mysteryHistory,
+          temperature,
+          allow_repeats: false,
+          top_k: 10,
+        }),
+      });
+      const pred = await res.json();
+      mysteryActiveGuess = pred.guess;
+      mysteryActiveTiles = [0, 0, 0, 0, 0];
+      mysteryTraces.push(pred);
+      renderMysteryBoard();
+      renderInspector(pred, mysteryTraces);
+      document.getElementById("turn-badge").textContent = `Turn ${mysteryHistory.length + 1} / 6`;
+      document.getElementById("status-banner").className = "status-banner";
+      document.getElementById("status-banner").textContent =
+        `WordleNet guesses ${pred.guess.toUpperCase()}. Click its tiles to set Gray / Yellow / Green!`;
+    }
+
+    function onTileClick(r, c) {
+      if (mode !== "mystery") return;
+      if (r !== mysteryHistory.length || !mysteryActiveGuess) return;
+      mysteryActiveTiles[c] = (mysteryActiveTiles[c] + 1) % 3;
+      renderMysteryBoard();
+    }
+
+    function renderMysteryBoard() {
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 5; c++) {
+          const tile = document.getElementById(`tile-${r}-${c}`);
+          if (r < mysteryHistory.length) {
+            const h = mysteryHistory[r];
+            tile.textContent = h.guess[c].toUpperCase();
+            tile.className = `tile t${h.tiles[c]}`;
+          } else if (r === mysteryHistory.length && mysteryActiveGuess) {
+            tile.textContent = mysteryActiveGuess[c].toUpperCase();
+            tile.className = `tile t${mysteryActiveTiles[c]} clickable`;
+          } else {
+            tile.textContent = "";
+            tile.className = "tile";
+          }
+        }
+      }
+      updateKeyboardFromSteps(mysteryHistory);
+    }
+
+    async function submitMysteryFeedback() {
+      if (!mysteryActiveGuess) return;
+      const tilesCopy = [...mysteryActiveTiles];
+      mysteryHistory.push({ guess: mysteryActiveGuess, tiles: tilesCopy });
+      const won = tilesCopy.every((t) => t === 2);
+      if (won) {
+        mysteryActiveGuess = null;
+        renderMysteryBoard();
+        document.getElementById("mystery-submit-btn").disabled = true;
+        document.getElementById("status-banner").className = "status-banner win";
+        document.getElementById("status-banner").textContent =
+          `✓ WordleNet solved your mystery word in ${mysteryHistory.length}/6 guesses!`;
+        return;
+      }
+      if (mysteryHistory.length >= 6) {
+        mysteryActiveGuess = null;
+        renderMysteryBoard();
+        document.getElementById("mystery-submit-btn").disabled = true;
+        document.getElementById("status-banner").className = "status-banner lose";
+        document.getElementById("status-banner").textContent = "6 turns reached — click Restart Mystery to play again!";
+        return;
+      }
+      await fetchMysteryGuess();
+    }
+  </script>
+</body>
+</html>

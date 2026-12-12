@@ -1,0 +1,74 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{colortbl}
+
+\title{\textbf{WordleNet: End-to-End Neural Wordle Solving via State-Gated Compositional Action Representations}}
+\author{Luka Markovi\'c \\ Belgrade, Serbia \\ \texttt{github.com/Luka98122/WordleNet}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Solving Wordle with an end-to-end neural network---mapping only the observable game state directly to a valid 5-letter English word without tree search or symbolic candidate filtering---poses a sharp test of structured neural decision-making. Across the canonical 12,953-word English vocabulary, naive categorical policies fail catastrophically on unseen secret words due to sparse action supervision, while unconstrained compositional networks suffer from \emph{exploration--constraint interference}: early turns require deliberately violating known clues to probe high-entropy untested letters, whereas late turns demand exact enforcement of positional and duplicate-letter multiplicity bounds. We introduce \textbf{WordleNet}, a 2.72M-parameter dual-stream architecture combining a Pre-Norm Turn-History Transformer with an Observable Constraint Residual MLP via gated cross-representation fusion, coupled to a \emph{State-Gated Compositional Vocabulary Head}. Predicting seven learned neural mode gates $\alpha_\theta(h_t)$ that modulate spelling-level positional, multiplicity, and exploration queries over all 12,953 valid words, WordleNet achieves a \textbf{95.24\%} win rate on completely held-out unseen test words (vs.\ 0.22\% linear head and 42.86\% ungated compositional head), \textbf{98.74\%} win rate (\textbf{3.662} avg.\ guesses) across all 2,309 official NYT answers, \textbf{96.32\%} on unseen duplicate-letter words, and \textbf{86.00\%} on out-of-distribution broad-dictionary words---with a \textbf{0.00\%} repeat rate and \textbf{0.144\,ms/move} CPU inference ($10.9\times$ faster than exact 1-step entropy search).
+\end{abstract}
+
+\section{Introduction}
+Wordle is a 6-turn partially observable deduction game over $|\mathcal{V}|=12{,}953$ valid 5-letter English words (containing $|\mathcal{A}|=2{,}309$ official answers)~\cite{sanderson2022wordle,bertsimas2022exact}. While exact dynamic programming and information-theoretic search solvers explicitly enumerate remaining candidate words at every step, training a purely neural policy $\pi_\theta(w \mid S_t)$ faces four core challenges: (1) zero-shot vocabulary generalization over 12,953 discrete actions, (2) exploration--constraint interference between early probing and late solving, (3) non-local duplicate-letter multiplicity rules, and (4) covariate shift and training-set over-specialization under imitation learning and RL.
+
+\section{Problem Formulation \& Zero-Leakage Split}
+Given a hidden secret $w^* \in \mathcal{V}$, each guess $g_t \in \mathcal{V}$ receives two-pass exact feedback $\Phi(g_t, w^*) \in \{0,1,2\}^5$ encoded as a base-3 pattern $p_t \in \{0,\dots,242\}$ (with $p=242$ denoting victory). To eliminate candidate-pool leakage, we deterministically partition $\mathcal{A}$ into $\mathcal{A}_{\text{train}}$ (1,616 words), $\mathcal{A}_{\text{val}}$ (231 words), and $\mathcal{A}_{\text{test}}$ (462 words). Both training targets and the information-theoretic teacher's candidate universe are restricted strictly to $\mathcal{A}_{\text{train}}$.
+
+\section{WordleNet Architecture}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/architecture.pdf}
+  \caption{WordleNet dual-stream encoder and State-Gated Compositional Vocabulary Head.}
+  \label{fig:arch}
+\end{figure*}
+
+Figure~\ref{fig:arch} illustrates WordleNet. Stream 1 encodes the turn-by-turn sequence of $(g_k, f_k)$ tile tokens with a 3-layer, 4-head Pre-Norm Transformer~\cite{vaswani2017attention} ($d_s=192$). Stream 2 encodes a deterministic 657-dim observable constraint summary (per-slot green/yellow/forbidden masks, exact min/max letter multiplicity bounds, tried-letter mask, and turn one-hot) via 3 Pre-Norm Residual MLP blocks. Gated cross-representation fusion maps $[h_{\text{seq}}; h_{\text{con}}]$ to $h_t \in \mathbb{R}^{256}$.
+
+In the State-Gated Compositional Vocabulary Head, every valid word $w \in \mathcal{V}$ is represented solely by static spelling matrices $W_{\text{pos}} \in \{0,1\}^{|\mathcal{V}| \times 130}$, $W_{\text{cnt}} \in \{0,1\}^{|\mathcal{V}| \times 104}$, and a regularized character+bigram phonotactic encoder $\phi_\theta(w) \in \mathbb{R}^{64}$ with scalar plausibility $s_{\text{plaus}}(w)$. Seven learned mode gates $\alpha_\theta(h_t) \in \mathbb{R}^7$ modulate observable state slices into bilinear queries $Q_{\text{pos}}(h_t)$ and $Q_{\text{cnt}}(h_t)$, yielding logits
+\begin{align}
+z_\theta(w \mid S_t) &= Q_{\text{pos}}(h_t)^\top W_{\text{pos}}[w] + Q_{\text{cnt}}(h_t)^\top W_{\text{cnt}}[w] \nonumber \\
+&\quad + \frac{Q_{\text{dense}}(h_t)^\top \phi_\theta(w)}{\sqrt{64}} + \gamma_\theta(h_t)\, s_{\text{plaus}}(w).
+\end{align}
+
+\section{Two-Stage Training}
+In Stage~1, we generate 10,000 zero-leakage trajectories (34,168 states across near-optimal, random-opening, and noisy regimes) and distill Boltzmann top-12 Shannon-entropy soft targets~\cite{shannon1948mathematical,hinton2015distilling} across the full 12,953-way log-softmax, followed by 2 on-policy DAgger rounds~\cite{ross2011dagger} ($41{,}803$ states total). In Stage~2, we apply KL-anchored PPO self-play~\cite{schulman2017ppo,silver2016alphago} and compare directly against pure PPO from scratch.
+
+\section{Experiments \& Mechanistic Analysis}
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Model / Variant} & \textbf{Params} & \textbf{Unseen Win\%} & \textbf{Unseen Avg} & \textbf{All-2309 Win\%} & \textbf{All-2309 Avg} & \textbf{Repeat\%} & \textbf{Latency} \\
+\midrule
+\texttt{EntropyOracle} (Search Ref.) & --- & 100.00\% & 3.452 & 100.00\% & 3.464 & 0.00\% & 1.564\,ms \\
+\texttt{PureRL\_Scratch} (PPO only) & 2.72M & 93.51\% & 5.032 & 93.59\% & 4.988 & 0.00\% & 0.163\,ms \\
+\texttt{WordleNet\_LinearHead} & 5.76M & 0.22\% & 6.989 & 13.04\% & 6.503 & 41.84\% & 0.151\,ms \\
+\texttt{WordleNet\_UngatedComp} & 2.67M & 42.86\% & 5.881 & 81.03\% & 4.200 & 17.29\% & 0.163\,ms \\
+\texttt{HistoryTransformer} (Gated) & 3.48M & 95.02\% & 4.459 & 98.22\% & 3.782 & 0.10\% & 0.313\,ms \\
+\texttt{ConstraintResMLP} (Gated) & 1.54M & \textbf{95.45\%} & \textbf{4.448} & 98.61\% & 3.704 & 0.00\% & \textbf{0.027\,ms} \\
+\texttt{WordleNet\_Distill} (Stage 1) & 2.72M & 95.24\% & 4.498 & \textbf{98.74\%} & \textbf{3.662} & 0.00\% & 0.172\,ms \\
+\textbf{\texttt{WordleNet\_Full} (Flagship)} & \textbf{2.72M} & \textbf{95.24\%} & \textbf{4.498} & \textbf{98.74\%} & \textbf{3.662} & \textbf{0.00\%} & \textbf{0.144\,ms} \\
+\bottomrule
+\end{tabular}
+\caption{Main benchmark results under pure unconstrained argmax over all 12,953 valid words.}
+\label{tab:main}
+\end{table*}
+
+Table~\ref{tab:main} summarizes the complete ablation suite (see \texttt{paper/wordlenet\_paper.pdf} for full figures, subset robustness tables, gate-trajectory plots, and verbatim case studies). Key findings include: (i) unstructured linear heads collapse to 0.22\% unseen win rate despite 70.0\% training accuracy; (ii) state-gated mode modulation lifts unseen win rate by $+52.4$ points over ungated compositional scoring while achieving 0.00\% repeat rate without masking; (iii) learned gates exhibit an autonomous phase transition from Turn-1/2 probing ($\alpha_{\text{unt1}}=+2.51, \alpha_{\text{green}}=-4.93$) to Turn-3--6 exact solving ($\alpha_{\text{green}}=+6.00, \alpha_{\text{vmin}}=-18.59$); and (iv) the gated compositional head enables even pure PPO from scratch to overcome the 12,953-action exploration barrier and reach 93.51\% unseen win rate.
+
+\bibliographystyle{ieeetr}
+\bibliography{references}
+\end{document}
